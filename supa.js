@@ -1,17 +1,14 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, SESSION_KEY, DEVICE_KEY } from './config.js';
 
 /* A deliberately tiny Supabase client: sign in, refresh, and read/write tables.
-   Hand-written rather than pulling in supabase-js so the offline cache stays small and
-   the app has no CDN dependency to fail on a bad signal. */
+   Ported from pwa/supa.js. Differences, all on purpose:
+   - the session key comes from config.js (test copy: its own key, so signing out of the
+     test copy never signs out the live app; prod: the live app's key);
+   - the PDF call takes a course and a document (get_course_pdf). */
 
-const SESSION_KEY = 'policy-prep-session';
-const DEVICE_KEY = 'policy-prep-device';
-
-/* This phone's identity, minted once on first run. The server compares it to
-   the registered slot on every content read: an account is locked to the first
-   device that signed in, and only the master can release it. The id proves
-   nothing by itself - it is the comparison server-side that carries the weight,
-   which is why a copied id in a different browser profile still needs the slot. */
+/* This phone's identity, minted once on first run and shared with the live app (the
+   key is the same in every build). The server compares it to the registered slot on
+   every content read; the id proves nothing by itself. */
 export function deviceId() {
   let id = null;
   try { id = localStorage.getItem(DEVICE_KEY); } catch { /* fall through */ }
@@ -23,8 +20,7 @@ export function deviceId() {
   return id;
 }
 
-/** A short human name for this device, shown to the master when a customer
-    calls about a locked slot. Best effort; "a phone" is an honest fallback. */
+/** A short human name for this device, shown to the master when a slot is locked. */
 export function deviceLabel() {
   const ua = navigator.userAgent || '';
   if (/iPhone/.test(ua)) return 'iPhone';
@@ -39,8 +35,10 @@ export function session() {
   try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || null; } catch { return null; }
 }
 function setSession(s) {
-  if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-  else localStorage.removeItem(SESSION_KEY);
+  try {
+    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch { /* storage refused: the session lives as long as this page */ }
 }
 export function signedIn() { return !!session()?.access_token; }
 export function currentUserId() { return session()?.user?.id ?? null; }
@@ -63,6 +61,8 @@ export async function signIn(email, password) {
   return d;
 }
 
+/** Self sign-up (pwa/supa.js signUp). Only offered where the build and the owner's
+    allow_self_signup switch both allow it (auth.js). */
 export async function signUp(email, password) {
   const d = await authCall('signup', { email, password });
   // With email confirmation on, signup returns no tokens: the account exists but is not
@@ -73,17 +73,13 @@ export async function signUp(email, password) {
 
 export function signOut() { setSession(null); }
 
-/** Changes the signed-in account's own password. Nobody else's: the token is
-    the account, so this cannot be aimed at another user. */
+/** Changes the signed-in account's own password (pwa/supa.js changePassword). The token
+    is the account, so this cannot be aimed at anyone else. */
 export async function changePassword(newPassword) {
   const token = await fresh();
   const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     method: 'PUT',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ password: newPassword }),
   });
   const data = await res.json().catch(() => ({}));
@@ -101,13 +97,10 @@ async function fresh() {
   return d.access_token;
 }
 
-/** The current access token, refreshed if stale. The audio player needs it
-    because <audio> cannot send headers: the file is fetched with this token,
-    cached, and played from the local copy. */
+/** The current access token, refreshed if stale (the audio download needs it). */
 export async function authToken() { return fresh(); }
 
-/** Calls a database function. The master tools live behind these rather than in the
-    app, because the app runs on a phone and anything it holds is readable. */
+/** Calls a database function, with this phone's device id on the request. */
 export async function rpc(name, args = {}) {
   const token = await fresh();
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -128,25 +121,19 @@ export async function rpc(name, args = {}) {
   return data;
 }
 
-/** The original PDF, fetched fresh every time.
-
-    This used to mint a signed storage link. That was wrong: a signed link is a
-    stateless signature, the caller chose its lifetime, and Storage never asks
-    the database again when the link is used. An audit minted ten year links to
-    every document, cancelled the account, and the links still worked. Now the
-    file comes back through a database function that checks live access on every
-    single request, so cancelling somebody closes the documents in the same
-    instant. Nothing durable is handed out. */
-export async function policyPdfBytes(policyId) {
-  const base64 = await rpc('get_policy_pdf', { p_policy_id: policyId });
-  if (typeof base64 !== 'string' || !base64) throw new Error('that policy has no PDF on file');
+/** One course document, fetched fresh every time through a database function that
+    checks live access on every request (see pwa/supa.js policyPdfBytes for why this
+    is never a signed storage link). */
+export async function coursePdfBytes(course, doc) {
+  const base64 = await rpc('get_course_pdf', { p_course: course, p_doc: doc });
+  if (typeof base64 !== 'string' || !base64) throw new Error('that document is not on file');
   const bin = atob(base64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
 }
 
-/** REST helper. `path` is everything after /rest/v1/, e.g. "questions?select=*". */
+/** REST helper. `path` is everything after /rest/v1/, e.g. "courses?select=*". */
 export async function db(path, { method = 'GET', body, prefer, range } = {}) {
   const token = await fresh();
   const headers = {
@@ -164,16 +151,9 @@ export async function db(path, { method = 'GET', body, prefer, range } = {}) {
   return res.status === 204 ? null : res.json().catch(() => null);
 }
 
-/* THE API HANDS BACK 1000 ROWS AND SAYS NOTHING ABOUT THE REST.
-   Measured on 21 Aug 2026: 6603 questions in the database, exactly 1000 returned
-   for an unbounded select, no error and no warning. Everything past that cut
-   arrived with no questions attached, so roughly seven policies in eight showed
-   on the phone as "reading only" while their banks sat complete on the server.
-
-   A single request can therefore never be trusted for a table that grows. This
-   walks the pages until a short one comes back, which is the only honest end of
-   a list. PAGE stays under the server's cap on purpose: asking for more than it
-   will give just gets silently trimmed again. */
+/* The API hands back at most 1000 rows per request and says nothing about the rest
+   (measured 21 Aug 2026, see pwa/supa.js). Every list that can grow is walked page by
+   page until a short page comes back, the only honest end of a list. */
 const PAGE = 1000;
 export async function dbAll(path, { pageSize = PAGE, maxPages = 500 } = {}) {
   const out = [];
@@ -184,7 +164,5 @@ export async function dbAll(path, { pageSize = PAGE, maxPages = 500 } = {}) {
     out.push(...rows);
     if (rows.length < pageSize) return out;
   }
-  // Hitting this means half a million rows in one table. Better a loud throw
-  // than quietly handing back a truncated list, which is the bug this fixes.
   throw new Error(`${path}: more than ${maxPages * pageSize} rows, refusing to guess`);
 }

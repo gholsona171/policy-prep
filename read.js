@@ -1,0 +1,114 @@
+/* Read tab of a course: every part, open one to read its text, and the original PDF
+   where the course has one (for a book: the pillar's part of the report), drawn in the
+   app's own viewer (pdfview.js). Narration plays through audio.js where the part has it. */
+
+import { href, loadReading, sourcePdf } from './data.js';
+import { overview, groupParts, policyInfo, stateOf, one, many, count } from './model.js';
+import { beginTest } from './quiz.js';
+import { switches, markRead } from './prefs.js';
+import { esc, statusText, plural } from './view.js';
+import { partRow } from './study.js';
+import { mountAudio } from './audio.js';
+import { mountBest } from './board.js';
+
+const queries = new Map();   // course id -> the text in the search box
+
+/** What changed in the teletype, as a small chip; nothing for current/kept policies. */
+export function changeChip(status) {
+  if (status === 'changed') return '<span class="status-chip changed">Changed</span>';
+  if (status === 'new') return '<span class="status-chip new">New</span>';
+  return '';
+}
+
+export function renderReadList(el, course, go) {
+  const spec = course.spec;
+  const o = overview(course);
+  const query = queries.get(spec.id) ?? '';
+  const q = query.trim().toLowerCase();
+  const list = q ? o.infos.filter((i) => i.title.toLowerCase().includes(q)) : o.infos;
+  const groups = groupParts(course, list).map((g) => `<h2 class="sec">${esc(g.name)}</h2>
+    <div class="stack tight">${g.items.map(partRow).join('')}</div>`).join('');
+
+  el.innerHTML = `<div class="top"><h1>Read</h1></div>
+    <div class="meta" style="margin-bottom:12px">${count(course, o.total)}. Reading is open for every one, locked or not.</div>
+    <input class="search" id="q" type="search" placeholder="Find a ${one(course)}" aria-label="Find a ${one(course)}" data-tour="rl-search" value="${esc(query)}">
+    <div id="groups" data-tour="rl-list">${groups || `<div class="meta" style="margin-top:16px">No ${one(course)} matches.</div>`}</div>`;
+
+  const input = el.querySelector('#q');
+  input.oninput = () => {
+    queries.set(spec.id, input.value);
+    const pos = input.selectionStart;
+    renderReadList(el, course, go);
+    const again = el.querySelector('#q');
+    again.focus(); again.setSelectionRange(pos, pos);
+  };
+  el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => go(href(spec, 'read', b.dataset.open)); });
+}
+
+/** Turns extracted text into readable paragraphs. Policy section numbers such as
+    "202.1 - 3.2" are picked out; underline rules left over from the PDF are dropped;
+    a book's printed-page markers "[p. 12]" become page labels. */
+export function formatReading(text) {
+  const out = [];
+  for (const block of text.replace(/\r/g, '').split(/\n\s*\n/)) {
+    const lines = block.split('\n').map((l) => l.replace(/_{4,}/g, ' ').replace(/\s{2,}/g, ' ').trim()).filter(Boolean);
+    let para = [];
+    const flush = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; };
+    for (const l of lines) {
+      const page = l.match(/^\[p\. (\d+)\]$/);
+      if (page) { flush(); out.push(`<div class="pagemark" id="page-${page[1]}">Page ${page[1]}</div>`); continue; }
+      const m = l.match(/^(\d{2,3}\.\d+\s*-\s*[\d.]+)\s+(.*)$/);
+      para.push(m ? `<span class="sn">${esc(m[1])}</span> ${esc(m[2])}` : esc(l));
+    }
+    flush();
+  }
+  return out.join('');
+}
+
+export async function renderReadPolicy(el, course, id, go) {
+  const spec = course.spec;
+  const p = course.policies.find((x) => x.id === id);
+  if (!p) return go(href(spec, 'read'));
+  const info = policyInfo(course, id);
+  const word = one(course);
+  const action = stateOf(course).open
+    ? '<button class="btn" id="resume" data-tour="p-start">Resume paused test</button>'
+    : info.status === 'focus' ? `<button class="btn" id="start" data-tour="p-start">Start test · ${plural(info.count, 'question')}</button>`
+    : info.status === 'passed' ? `<button class="btn ghost" id="start" data-tour="p-start">Revise · ${plural(info.count, 'question')}</button>`
+    : info.status === 'open' ? `<button class="btn ghost" id="start" data-tour="p-start">Start test · ${plural(info.count, 'question')}</button>`
+    : info.status === 'locked' ? `<div class="meta small">Locked until the ${word} before it is passed. Reading is open.</div>`
+    : `<div class="meta small">Questions for this ${word} are still being written.</div>`;
+
+  el.innerHTML = `<div class="top" data-tour="p-back"><button class="pill-btn" id="back">‹ All ${many(course)}</button>
+      <span class="small ${info.status === 'passed' ? 'tealtxt' : info.status === 'focus' ? 'warntxt' : 'mutetxt'}">${esc(statusText(info))}</span></div>
+    <h1 class="hero" style="font-size:26px;margin:8px 0 4px">${esc(p.title)}</h1>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${changeChip(p.status)}<span class="meta">${esc(p.detail ? `${p.detail} · ${p.source}` : p.source)}</span></div>
+    <div id="bestslot" style="margin-top:6px"></div>
+    <div class="stack" style="margin:16px 0 20px">
+      <div id="audioslot"></div>
+      <div id="pdfslot"></div>
+      ${action}
+    </div>
+    <article class="reading" id="text" data-tour="p-text"><p class="meta">Loading the text...</p></article>`;
+  window.scrollTo(0, 0);
+
+  const on = (bid, fn) => { const b = el.querySelector(`#${bid}`); if (b) b.onclick = fn; };
+  on('back', () => go(href(spec, 'read')));
+  on('resume', () => go(href(spec, 'test')));
+  on('start', () => beginTest(course, id, go));
+  markRead(spec, id);   // opened once: require_read_first is satisfied for this part
+  mountAudio(el.querySelector('#audioslot'), spec, p);
+  mountBest(el.querySelector('#bestslot'), spec, id);   // "Best: 100% by NAME" (board.js)
+
+  const here = location.hash;
+  const [text, pdf] = await Promise.all([loadReading(spec, id), sourcePdf(spec, id).catch(() => null)]);
+  if (location.hash !== here) return undefined;
+  const slot = el.querySelector('#pdfslot');
+  // The owner's show_pdf switch hides the original documents (pwa applySettings, app.js:1307).
+  if (pdf && switches().show_pdf !== false) {
+    slot.innerHTML = `<a class="btn ghost wide" id="pdf" data-tour="p-pdf" href="${esc(href(spec, 'pdf', id))}"
+      style="text-decoration:none">${esc(pdf.label)}</a>`;
+  } else slot.remove();
+  el.querySelector('#text').innerHTML = text.trim() ? formatReading(text) : `<p class="meta">No reading text for this ${word} yet.</p>`;
+  return undefined;
+}

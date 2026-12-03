@@ -1,0 +1,159 @@
+/* The test screen and the finish screen of a course. One question at a time, immediate
+   feedback with the reason and the source's own words, Pause keeps the sitting.
+   Answers are saved on the phone as they are given; a finished test is pushed at once.
+   Questions and verdicts are read aloud when that switch is on (pwa/app.js:1093, 1119).
+   Under each verdict, a quiet "Report this question" opens Suggestions with a draft. */
+
+import { href } from './data.js';
+import { answer, advance, finishSession, startSession, titleOf, focusId, stateOf, one } from './model.js';
+import { esc, ICONS, plural } from './view.js';
+import { kick } from './sync.js';
+import { unlockedAll, switches, hasRead, speak } from './prefs.js';
+import { setDraft, reportText } from './suggest.js';
+
+const KEYS = 'ABCD';
+const lastResult = new Map();   // course id -> the last finished test's result, for #/result
+
+/** Starts a test on part `id` (or on the one in focus with no id), on pwa's rules
+    (startSection, app.js:983-1004): with "study any section" on, any part opens
+    directly; otherwise a passed part is revised and the part in focus runs as normal.
+    If the owner's require_read_first switch is on, a part must have been opened once
+    before its test starts (it opens the reading instead). Returns false when it did nothing. */
+export function beginTest(course, id, go) {
+  const spec = course.spec;
+  const target = id ?? focusId(course);
+  if (!target) return false;
+  if (switches().require_read_first && !hasRead(spec, target)) {
+    alert(`Read ${titleOf(course, target)} first, then take the test on it.`);
+    go(href(spec, 'read', target));
+    return true;
+  }
+  const passed = !!stateOf(course).passed[target];
+  let started;
+  if (unlockedAll()) started = startSession(course, target, true);
+  else if (passed) started = startSession(course, target);
+  else if (target === focusId(course)) started = startSession(course);
+  else return false;
+  if (started) go(href(spec, 'test'));
+  return !!started;
+}
+
+/** Ends the open session now and shows its score (used by Finish and by "End and score"). */
+export function endSession(course, go) {
+  if (!stateOf(course).open) return go(href(course.spec));
+  lastResult.set(course.spec.id, finishSession(course));
+  kick(course.spec);
+  go(href(course.spec, 'result'));
+}
+
+export function renderTest(el, course, go) {
+  const S = stateOf(course).open;
+  if (!S) return go(href(course.spec));
+  const q = S.questions[S.i];
+  const answered = S.choice !== null;
+  const last = S.i === S.questions.length - 1;
+  const done = S.i + (answered ? 1 : 0);
+  const review = q.policyId !== S.currentId;
+
+  el.classList.add('qscreen');
+  const choiceClass = (n) => {
+    if (!answered) return '';
+    if (n === q.answer) return ' right';
+    if (n === S.choice) return ' wrong';
+    return '';
+  };
+
+  el.innerHTML = `<div class="qhead">
+      <div class="track" aria-hidden="true"><i style="flex:${done || 0.001}"></i><b style="flex:${S.questions.length - done || 0.001}"></b></div>
+      <div class="qline"><span>${esc(titleOf(course, S.currentId))}</span>
+        <span>Q${S.i + 1} of ${S.questions.length} · ${S.right} right</span></div>
+      ${review ? `<div class="review-tag">Review · ${esc(titleOf(course, q.policyId))}</div>` : ''}
+    </div>
+    <div class="stack tight">
+      <div class="stem" id="stem">${esc(q.stem)}</div>
+      ${q.choices.map((c, n) => `<button class="choice${choiceClass(n)}" data-n="${n}" ${answered ? 'disabled' : ''}>
+        <span class="k">${KEYS[n]}</span><span>${esc(c)}</span></button>`).join('')}
+      ${answered ? `<div class="feedback" role="status">
+        ${S.choice === q.answer ? '<b class="ok">Correct.</b>' : `<b class="no">Not this time.</b> The answer is ${KEYS[q.answer]}.`}
+        ${esc(q.why || '')}
+        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>` : ''}</div>
+        <div><button class="quietlink" id="reportq">Report this question</button></div>` : ''}
+    </div>
+    <div class="qfoot">
+      <button class="iconbtn" id="pause" aria-label="Pause">${ICONS.pause}</button>
+      <button class="btn big" style="flex:1" id="next" ${answered ? '' : 'disabled'}>${last ? 'Finish' : 'Next question'}</button>
+    </div>`;
+  window.scrollTo(0, 0);
+  if (!answered) speak(`${q.stem}. ${q.choices.map((c, n) => `${KEYS[n]}. ${c}`).join('. ')}`);
+
+  el.querySelectorAll('[data-n]').forEach((b) => {
+    b.onclick = () => {
+      const correct = answer(course, Number(b.dataset.n));
+      if (correct === null) return;
+      renderTest(el, course, go);
+      speak(`${correct ? 'Correct.' : 'Not this time.'} ${q.why || ''}`);
+    };
+  });
+  el.querySelector('#pause').onclick = () => go(href(course.spec));
+  // The test stays open: Back on Suggestions returns to this same answered question.
+  const rep = el.querySelector('#reportq');
+  if (rep) {
+    rep.onclick = () => {
+      setDraft(reportText({ course: course.spec.name, part: one(course), id: q.policyId,
+        title: titleOf(course, q.policyId), qid: q.id, stem: q.stem }));
+      go('#/suggest');
+    };
+  }
+  el.querySelector('#next').onclick = () => {
+    if (advance(course)) renderTest(el, course, go);
+    else endSession(course, go);
+  };
+}
+
+export function renderResult(el, course, go) {
+  const spec = course.spec;
+  const r = lastResult.get(spec.id);
+  if (!r) return go(href(spec));
+  const g = r.gate;
+  const wasPassedBefore = !r.newlyPassed && g.passed;
+  const nextTitle = r.next ? titleOf(course, r.next) : null;
+
+  const verdict = r.newlyPassed
+    ? `<div class="card focus"><div class="label">Passed</div>
+        <div class="meta2" style="margin-top:4px">${nextTitle ? `${esc(nextTitle)} is now unlocked.` : `That was the last ${one(course)}. Everything is passed.`}</div></div>`
+    : wasPassedBefore
+    ? `<div class="card"><div class="label">Revision</div>
+        <div class="meta2" style="margin-top:4px">This ${one(course)} is already passed. Revision never locks it again.</div></div>`
+    : `<div class="card"><div class="label" style="color:var(--warn)">Not yet</div>
+        <div class="meta2" style="margin-top:4px">${esc(g.reason)}</div>
+        ${g.blockedOnlyByLeeches ? `<div class="meta small" style="margin-top:8px">Your score cleared the bar, but the ${one(course)} stays
+          locked because of ${plural(g.leeches.length, 'repeat miss', 'repeat misses')}: facts answered wrong twice and not yet fixed.
+          Get each one right once and the ${one(course)} clears. They keep appearing until you do.</div>
+          <ul class="leechlist">${g.leeches.slice(0, 6).map((l) => `<li>${esc(l.label)}</li>`).join('')}</ul>` : ''}
+      </div>`;
+
+  el.innerHTML = `<div class="top"><h1>Test finished</h1></div>
+    <div class="stack" style="margin-top:8px">
+      <div class="card">
+        <div class="meta">${esc(titleOf(course, r.policyId))}</div>
+        <div class="score" style="margin-top:10px">${r.count ? `${r.pct}%` : "--"}</div>
+        <div class="meta" style="margin-top:8px">${r.right} of ${r.count} on this ${one(course)}${r.review ? `, plus ${r.review} review` : ''}.
+          Pass mark ${g.mark}%. Best full sitting ${g.bestPct === null ? 'none yet' : `${g.bestPct}%`}.</div>
+      </div>
+      ${verdict}
+      <div class="row">
+        ${r.newlyPassed && r.next ? '<button class="btn" id="startnext">Start next</button>'
+          : '<button class="btn" id="again">Test again</button>'}
+        <button class="btn ghost" id="home">Back to Study</button>
+      </div>
+    </div>`;
+  window.scrollTo(0, 0);
+
+  const on = (id, fn) => { const b = el.querySelector(`#${id}`); if (b) b.onclick = fn; };
+  const done = () => lastResult.delete(spec.id);
+  on('home', () => { done(); go(href(spec)); });
+  on('startnext', () => { done(); beginTest(course, null, go); });
+  // The same part again: revision if passed, the part in focus, or any part with
+  // "study any section" on; anything else goes back to Study.
+  on('again', () => { done(); if (!beginTest(course, r.policyId, go)) go(href(spec)); });
+}

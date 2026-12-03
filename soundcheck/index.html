@@ -68,9 +68,9 @@
    home-screen window, which is where the fault lives. */
 import { db, signedIn, currentUserId } from '../supa.js';
 
-const BUILD = 49;
+const BUILD = 100;
 const TONE = new URL('tone-24k-mono.mp3', location.href).href;
-const AUDIO_CACHE = 'policy-prep-audio-v2';
+const AUDIO_CACHE = 'pp2-audio-v1';
 const LISTEN = new URL('../listen/soundcheck-tone.mp3?v=1', location.href).href;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.getElementById('ctx').textContent = standalone ? '(running inside the app)' : '(running in a browser tab)';
