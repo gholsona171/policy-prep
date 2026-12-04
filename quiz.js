@@ -2,7 +2,8 @@
    feedback with the reason and the source's own words, Pause keeps the sitting.
    Answers are saved on the phone as they are given; a finished test is pushed at once.
    Questions and verdicts are read aloud when that switch is on (pwa/app.js:1093, 1119).
-   Under each verdict, a quiet "Report this question" opens Suggestions with a draft. */
+   Under each verdict, a quiet "Report this question" opens Suggestions with a draft, and
+   "Read it in <policy>" opens the retyped policy at the quoted words (read.js, readCite). */
 
 import { href } from './data.js';
 import { answer, advance, finishSession, startSession, titleOf, focusId, stateOf, one } from './model.js';
@@ -10,6 +11,7 @@ import { esc, ICONS, plural } from './view.js';
 import { kick } from './sync.js';
 import { unlockedAll, switches, hasRead, speak } from './prefs.js';
 import { setDraft, reportText } from './suggest.js';
+import { readCite } from './read.js';
 
 const KEYS = 'ABCD';
 const lastResult = new Map();   // course id -> the last finished test's result, for #/result
@@ -76,7 +78,8 @@ export function renderTest(el, course, go) {
       ${answered ? `<div class="feedback" role="status">
         ${S.choice === q.answer ? '<b class="ok">Correct.</b>' : `<b class="no">Not this time.</b> The answer is ${KEYS[q.answer]}.`}
         ${esc(q.why || '')}
-        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>` : ''}</div>
+        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>
+          <button class="citelink" id="readcite">Read it in ${esc(titleOf(course, q.policyId))} ›</button>` : ''}</div>
         <div><button class="quietlink" id="reportq">Report this question</button></div>` : ''}
     </div>
     <div class="qfoot">
@@ -95,6 +98,16 @@ export function renderTest(el, course, go) {
     };
   });
   el.querySelector('#pause').onclick = () => go(href(course.spec));
+  // Anton, 4 Dec 2026: the answer's quote opens the retyped policy at those words. Leaving
+  // the test screen is a pause (the sitting stays open); the reading screen offers the way back.
+  const rc = el.querySelector('#readcite');
+  if (rc) {
+    rc.onclick = () => {
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      readCite(course.spec, q.policyId, q.cite);
+      go(href(course.spec, 'read', q.policyId));
+    };
+  }
   // The test stays open: Back on Suggestions returns to this same answered question.
   const rep = el.querySelector('#reportq');
   if (rep) {

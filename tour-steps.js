@@ -40,7 +40,8 @@ export function sampleQuiz(q, title) {
       ${q.choices.map((c, n) => `<button class="choice" data-n="${n}" ${n === q.answer ? 'data-tour="q-right"' : ''}>
         <span class="k">${KEYS[n]}</span><span>${esc(c)}</span></button>`).join('')}
       <div class="feedback" data-tour="q-why" hidden><b class="ok">Correct.</b> ${esc(q.why || '')}
-        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>` : ''}</div>
+        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>
+          <span class="citelink">Read it in the policy ›</span>` : ''}</div>
     </div>
     <div class="qfoot">
       <button class="iconbtn" data-tour="q-pause" aria-label="Pause">${ICONS.pause}</button>
@@ -175,7 +176,7 @@ export function build(ctx) {
   add({ id: 'q-right', where: 'Test · sample', el: 'q-right', tap: 'self', title: 'Answer',
     text: 'Exam wording, four options. Tap the right one (it\'s lit).', onTap: (api) => api.reveal() });
   add({ id: 'q-why', where: 'Test · sample', el: 'q-why', title: 'Why it\'s right',
-    text: 'Right or wrong, you see the reason and the policy\'s own words.' });
+    text: 'Right or wrong, you see the reason and the policy\'s own words. "Read it in" opens the policy at those words and pauses the test; Back to the question picks it up again.' });
   add({ id: 'q-pause', where: 'Test · sample', el: 'q-pause', title: 'Pause',
     text: 'Stop any time. Your place is kept; Resume it from Study, or End and score it.' });
   add({ id: 'q-next', where: 'Test · sample', el: 'q-next', tap: 'self', title: 'Next',

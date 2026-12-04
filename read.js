@@ -1,6 +1,8 @@
 /* Read tab of a course: every part, open one to read its text, and the original PDF
    where the course has one (for a book: the pillar's part of the report), drawn in the
-   app's own viewer (pdfview.js). Narration plays through audio.js where the part has it. */
+   app's own viewer (pdfview.js). Narration plays through audio.js where the part has it.
+   Opened from a test answer's "Read it in ..." link (readCite), the text scrolls to the
+   quoted words and marks them, and a "Back to the question" button returns to the paused test. */
 
 import { href, loadReading, sourcePdf } from './data.js';
 import { overview, groupParts, policyInfo, stateOf, one, many, count } from './model.js';
@@ -10,6 +12,39 @@ import { esc, statusText, plural } from './view.js';
 import { partRow } from './study.js';
 import { mountAudio } from './audio.js';
 import { mountBest } from './board.js';
+import { locate } from './cite-find.js';
+
+let pendingCite = null;     // { course, id, cite } from a test answer, used once
+
+/** Called by the test screen just before it opens part `id` to show `cite`. */
+export function readCite(spec, id, cite) { pendingCite = { course: spec.id, id, cite }; }
+
+/** Marks the quoted words in the drawn text and scrolls to them. */
+function showCite(box, cite) {
+  const nodes = [];
+  let s = '';
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { nodes.push({ n, at: s.length }); s += `${n.data}
+`; }
+  const hit = locate(s, cite);
+  if (!hit) return false;
+  const spot = (off) => {
+    let k = nodes.length - 1;
+    while (k > 0 && nodes[k].at > off) k--;
+    return { node: nodes[k].n, off: Math.min(off - nodes[k].at, nodes[k].n.data.length) };
+  };
+  const a = spot(hit.start);
+  const b = spot(hit.end);
+  const range = document.createRange();
+  range.setStart(a.node, a.off);
+  range.setEnd(b.node, b.off);
+  // The exact words where the phone can mark them; their paragraphs on every phone.
+  if (window.CSS?.highlights && window.Highlight) CSS.highlights.set('cite', new Highlight(range));
+  box.querySelectorAll('p').forEach((p) => { if (range.intersectsNode(p)) p.classList.add('cited'); });
+  const top = range.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top: Math.max(0, top - 140), behavior: 'smooth' });
+  return true;
+}
 
 const queries = new Map();   // course id -> the text in the search box
 
@@ -71,6 +106,11 @@ export async function renderReadPolicy(el, course, id, go) {
   if (!p) return go(href(spec, 'read'));
   const info = policyInfo(course, id);
   const word = one(course);
+  // Arrived from a test answer: the quote to show, once, and the way back to that question.
+  const cite = pendingCite?.course === spec.id && pendingCite.id === id ? pendingCite.cite : null;
+  pendingCite = null;
+  if (window.CSS?.highlights) CSS.highlights.delete('cite');
+  const fromTest = !!cite && !!stateOf(course).open;
   const action = stateOf(course).open
     ? '<button class="btn" id="resume" data-tour="p-start">Resume paused test</button>'
     : info.status === 'focus' ? `<button class="btn" id="start" data-tour="p-start">Start test · ${plural(info.count, 'question')}</button>`
@@ -89,12 +129,14 @@ export async function renderReadPolicy(el, course, id, go) {
       <div id="pdfslot"></div>
       ${action}
     </div>
-    <article class="reading" id="text" data-tour="p-text"><p class="meta">Loading the text...</p></article>`;
+    <article class="reading" id="text" data-tour="p-text"><p class="meta">Loading the text...</p></article>
+    ${fromTest ? '<button class="btn backq" id="backq">‹ Back to the question</button>' : ''}`;
   window.scrollTo(0, 0);
 
   const on = (bid, fn) => { const b = el.querySelector(`#${bid}`); if (b) b.onclick = fn; };
   on('back', () => go(href(spec, 'read')));
   on('resume', () => go(href(spec, 'test')));
+  on('backq', () => go(href(spec, 'test')));
   on('start', () => beginTest(course, id, go));
   markRead(spec, id);   // opened once: require_read_first is satisfied for this part
   mountAudio(el.querySelector('#audioslot'), spec, p);
@@ -110,5 +152,6 @@ export async function renderReadPolicy(el, course, id, go) {
       style="text-decoration:none">${esc(pdf.label)}</a>`;
   } else slot.remove();
   el.querySelector('#text').innerHTML = text.trim() ? formatReading(text) : `<p class="meta">No reading text for this ${word} yet.</p>`;
+  if (cite) showCite(el.querySelector('#text'), cite);
   return undefined;
 }

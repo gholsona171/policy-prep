@@ -13,7 +13,7 @@
    tools/build.mjs rewrites the ENV line for dist/prod; tools/check-shell.mjs fails if
    SHELL and the folder disagree or if these names drift from config.js. */
 const ENV = 'prod';
-const BUILD = 102;
+const BUILD = 103;
 const NAMES = {
   test: { shell: 'pptest-shell-', audio: 'pptest-audio-v1' },
   prod: { shell: 'policy-prep-b', audio: 'pp2-audio-v1' },
@@ -21,7 +21,7 @@ const NAMES = {
 const CACHE = `${NAMES[ENV].shell}${BUILD}`;
 const AUDIO_CACHE = NAMES[ENV].audio;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'ui.css',
-  'app.js', 'audio.js', 'auth.js', 'config.js', 'content-cache.js', 'data.js', 'engine.js', 'home.js',
+  'app.js', 'audio.js', 'auth.js', 'cite-find.js', 'config.js', 'content-cache.js', 'data.js', 'engine.js', 'home.js',
   'media.js', 'media-lru.js', 'mock-exam.js', 'model.js', 'pdfview.js', 'prefs.js', 'progress.js',
   'quiz.js', 'read.js', 'report.js', 'settings.js', 'signin.js', 'store.js', 'study.js', 'supa.js',
   'sync.js', 'view.js', 'wholebook.js', 'tour.js', 'tour-steps.js',
