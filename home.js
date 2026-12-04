@@ -2,6 +2,7 @@
    three books. Book 1 opens its own Study screen; Books 2 and 3 are coming soon.
    At the foot: who is signed in, the build, the last sync, Study settings (settings.js),
    Suggestions (suggest.js),
+   For the owner only, a card at the top when the Suggestions inbox has new items (inbox-badge.js),
    Account & settings, and Sign out. Account & settings opens archive/, where the live app's Settings (password,
    preferences, master tools) live; it shares this sign-in in prod. pwa has no address
    for its Settings screen (it is opened from the corner menu), so the link lands on the
@@ -14,6 +15,7 @@ import { APP_VERSION, TEST_COPY } from './config.js';
 import { status } from './sync.js';
 import { leave } from './auth.js';
 import { esc, ring, plural } from './view.js';
+import { mountInboxBadge } from './inbox-badge.js';
 
 /** Passed count of a course, from its parts list and its own store only; null when the
     course cannot be loaded for this account (not open to it yet, or offline first run). */
@@ -38,6 +40,7 @@ export async function renderHome(el) {
       <div class="hero">Pick up where<br>you left off</div>
     </div>
     <div class="stack" style="padding:32px 0 0">
+      <div id="inboxslot"></div>
       <a class="card card-link" href="archive/" style="display:block" data-tour="home-archive">
         <div class="card-title" style="color:var(--text2)">Archive</div>
         <div class="meta">Original 80 policies, as they were</div>
@@ -71,4 +74,5 @@ export async function renderHome(el) {
     </div>
     ${TEST_COPY ? '<div class="note-staged">Private test copy. Progress here is saved to your account for the new courses only.</div>' : ''}`;
   el.querySelector('#signout').onclick = () => leave();
+  mountInboxBadge(el.querySelector('#inboxslot'));
 }

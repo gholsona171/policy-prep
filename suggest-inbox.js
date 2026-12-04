@@ -8,6 +8,7 @@
 
 import { rpc } from './supa.js';
 import { esc } from './view.js';
+import { forgetInboxCount } from './inbox-badge.js';
 
 const STATUS = { new: 'new', planned: 'planned', done: 'done', declined: 'not planned' };
 const when = (d) => {
@@ -69,7 +70,7 @@ async function paint(el) {
     const set = async (args) => {
       card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
       msg.textContent = 'Saving...';
-      try { await rpc('master_set_suggestion', { p_id: id, ...args }); await paint(el); } catch (e) {
+      try { await rpc('master_set_suggestion', { p_id: id, ...args }); forgetInboxCount(); await paint(el); } catch (e) {
         msg.textContent = e.message;
         card.querySelectorAll('button').forEach((b) => { b.disabled = false; });
       }

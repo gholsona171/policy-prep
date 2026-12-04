@@ -20,6 +20,7 @@ import { esc } from './view.js';
 import { startTour } from './tour.js';
 import { rpc, db, currentUserId } from './supa.js';
 import { forgetBoards } from './board.js';
+import { newSuggestions, inboxLabel } from './inbox-badge.js';
 
 const toggle = (id, on, label) => `<button class="toggle" id="${id}" aria-pressed="${on}">
     <span>${esc(label)}</span><span class="sw" aria-hidden="true"></span></button>`;
@@ -93,8 +94,9 @@ export function renderSettings(el, back, go) {
     $('ownerslot').outerHTML = `<div class="card stack tight" id="ownercard">
         <div class="label">Owner</div>
         <a class="btn quiet wide" href="#/activity" style="text-decoration:none">Activity</a>
-        <a class="btn quiet wide" href="#/suggestions" style="text-decoration:none">Suggestions inbox</a>
+        <a class="btn quiet wide" href="#/suggestions" id="inboxlink" style="text-decoration:none">Suggestions inbox</a>
       </div>`;
+    newSuggestions().then((n) => { if ($('inboxlink')) $('inboxlink').textContent = inboxLabel(n); });
   }).catch(() => {});
   // The name on file, from this person's own profiles row (RLS profiles_self).
   db(`profiles?select=display_name&id=eq.${encodeURIComponent(currentUserId())}`).then((rows) => {
