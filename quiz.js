@@ -3,7 +3,10 @@
    Answers are saved on the phone as they are given; a finished test is pushed at once.
    Questions and verdicts are read aloud when that switch is on (pwa/app.js:1093, 1119).
    Under each verdict, a quiet "Report this question" opens Suggestions with a draft, and
-   "Read it in <policy>" opens the retyped policy at the quoted words (read.js, readCite). */
+   "Read it in <policy>" opens the retyped policy at the quoted words (read.js, readCite).
+   Where a question has one, "Explain it" (Anton, 4 Dec 2026) opens the longer explanation:
+   the rule in plain words, why each wrong option is wrong, and a memory tip. Closed at
+   first; once opened it stays open for the following questions until closed again. */
 
 import { href } from './data.js';
 import { answer, advance, finishSession, startSession, titleOf, focusId, stateOf, one } from './model.js';
@@ -14,6 +17,22 @@ import { setDraft, reportText } from './suggest.js';
 import { readCite } from './read.js';
 
 const KEYS = 'ABCD';
+
+/** The "Explain it" panel for an answered question, or '' when it has none. */
+function explainHtml(q) {
+  const e = q.explain;
+  if (!e?.plain) return '';
+  const others = [...(e.others ?? [])].sort((a, b) => Math.min(...a.options) - Math.min(...b.options))
+    .map((o) => `<p><b>${[...o.options].sort().map((i) => KEYS[i]).join(', ')}</b> · ${esc(o.text)}</p>`).join('');
+  return `<div class="explain">
+      <button class="explain-head" id="explainbtn" aria-expanded="${explainOpen}">Explain it<span class="chev" aria-hidden="true">›</span></button>
+      <div class="explain-body" id="explainbody" ${explainOpen ? '' : 'hidden'}>
+        <div class="xl">In plain words</div><p>${esc(e.plain)}</p>
+        ${others ? `<div class="xl">Why not the others</div>${others}` : ''}
+        ${e.tip ? `<div class="xl">Remember it</div><p class="tip">${esc(e.tip)}</p>` : ''}
+      </div></div>`;
+}
+let explainOpen = false;        // the reader's choice, kept for the rest of this visit
 const lastResult = new Map();   // course id -> the last finished test's result, for #/result
 
 /** Starts a test on part `id` (or on the one in focus with no id), on pwa's rules
@@ -80,6 +99,7 @@ export function renderTest(el, course, go) {
         ${esc(q.why || '')}
         ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>
           <button class="citelink" id="readcite">Read it in ${esc(titleOf(course, q.policyId))} ›</button>` : ''}</div>
+        ${explainHtml(q)}
         <div><button class="quietlink" id="reportq">Report this question</button></div>` : ''}
     </div>
     <div class="qfoot">
@@ -106,6 +126,15 @@ export function renderTest(el, course, go) {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       readCite(course.spec, q.policyId, q.cite);
       go(href(course.spec, 'read', q.policyId));
+    };
+  }
+  const xb = el.querySelector('#explainbtn');
+  if (xb) {
+    xb.onclick = () => {
+      explainOpen = !explainOpen;
+      xb.setAttribute('aria-expanded', String(explainOpen));
+      el.querySelector('#explainbody').hidden = !explainOpen;
+      if (explainOpen) speak(q.explain.plain);
     };
   }
   // The test stays open: Back on Suggestions returns to this same answered question.

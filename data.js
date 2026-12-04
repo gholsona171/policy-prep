@@ -72,13 +72,13 @@ async function fetchCourse(id, rev) {
   const c = eq(id);
   const policies = await dbAll(`course_policies?select=id,title,sort_order,version,body_text,source_ref,status,has_audio,audio_ver,pdf_doc,pdf_page,pages&course=${c}&published=is.true&order=sort_order,id`);
   const items = await dbAll(`course_policy_items?select=policy_id,item_id,label,type,quote&course=${c}&order=policy_id,item_id`);
-  const questions = await dbAll(`course_questions?select=id,policy_id,item_id,kind,stem,choices,answer,why,cite,avoid&course=${c}&order=policy_id,id`);
+  const questions = await dbAll(`course_questions?select=id,policy_id,item_id,kind,stem,choices,answer,why,cite,avoid,explain&course=${c}&order=policy_id,id`);
   // The course's own meta: a book's chapter list and whole-report PDF (book-audio contract).
   const courseRow = await db(`courses?select=meta&id=${c}`);
   // All three arrive or nothing changes: a half pull is never stored.
   if (![policies, items, questions].every(Array.isArray)) throw new Error('the course came back incomplete');
   const record = {
-    rev, uid: currentUserId(), at: Date.now(), meta: courseRow?.[0]?.meta ?? {},
+    rev, shape: SHAPE, uid: currentUserId(), at: Date.now(), meta: courseRow?.[0]?.meta ?? {},
     policies: policies.map((p) => {
       const pages = pagesOf(p);
       return {
@@ -100,6 +100,7 @@ async function fetchCourse(id, rev) {
     record.banks[q.policy_id]?.questions.push({
       id: q.id, itemId: q.item_id, policyId: q.policy_id, kind: q.kind ?? '', stem: q.stem,
       choices: q.choices, answer: q.answer, why: q.why ?? '', cite: q.cite ?? '', avoid: q.avoid ?? [],
+      explain: q.explain ?? null,
     });
   }
   return record;
@@ -107,6 +108,9 @@ async function fetchCourse(id, rev) {
 
 /* ------------------------------------------------------------- the phone copy */
 
+// The shape of a stored record. Bumped when a field is added (2: question "explain", 037), so
+// a phone holding an older copy pulls the course again even if content_rev has not moved.
+const SHAPE = 2;
 const records = new Map();   // course id -> promise of the record in use
 const loaded = new Map();    // course id -> { rev, course } built from that record
 
@@ -116,7 +120,7 @@ function recordOf(spec) {
   if (!records.has(spec.id)) {
     const p = (async () => {
       const kept = await readCourse(spec.id).catch(() => null);
-      if (kept?.policies?.length && kept.uid === currentUserId()) return kept;
+      if (kept?.policies?.length && kept.uid === currentUserId() && kept.shape === SHAPE) return kept;
       const revs = await courseRevs();   // read before the content: a publish mid-pull is caught next time
       if (!(spec.id in revs)) throw new Error('This course is not open to this account yet.');
       const rec = await fetchCourse(spec.id, revs[spec.id]);
@@ -134,7 +138,7 @@ function recordOf(spec) {
     Returns true when new content arrived (the caller re-renders). */
 export async function refreshContent(spec, rev) {
   const have = await recordOf(spec).catch(() => null);
-  if (have && have.rev === rev && have.uid === currentUserId()) return false;
+  if (have && have.rev === rev && have.uid === currentUserId() && have.shape === SHAPE) return false;
   const rec = await fetchCourse(spec.id, rev);
   if (!rec.policies.length) return false;   // hidden from this account now: keep what is here
   await writeCourse(spec.id, rec).catch(() => {});

@@ -6,7 +6,7 @@
    build writes the prefix per environment (test: pptest-archive-b, prod:
    policy-prep-archive-b). Everything else in this worker is the live app's. */
 const ARCHIVE_PREFIX = 'policy-prep-archive-b';
-const CACHE = `${ARCHIVE_PREFIX}103`;
+const CACHE = `${ARCHIVE_PREFIX}104`;
 const SHELL = ['./', 'index.html', 'app.js', 'engine.js', 'supa.js', 'sync.js', 'config.js',
   'content-store.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 

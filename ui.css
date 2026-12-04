@@ -163,6 +163,18 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
   font-size: 12px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--teal); }
 .reading .pagemark::after { content: ''; flex: 1; height: 1px; background: var(--line2); }
 .reading .pagemark:first-child { margin-top: 0; }
+.explain { border: 1px solid var(--line2); border-radius: 16px; background: var(--card); overflow: hidden; }
+.explain-head { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px;
+  padding: 0 16px; border: 0; background: none; color: var(--teal); font: inherit; font-weight: 600; cursor: pointer; }
+.explain-head .chev { transition: transform .2s; font-size: 18px; }
+.explain-head[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.explain-body { padding: 0 16px 14px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.explain-body[hidden] { display: none; }
+.explain-body .xl { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.explain-body .xl:first-child { margin-top: 0; }
+.explain-body p { margin: 0 0 6px; }
+.explain-body b { color: var(--text); }
+.explain-body .tip { color: var(--teal); font-weight: 600; }
 .citelink { display: block; margin: 10px 0 0; padding: 6px 0; min-height: 32px; border: 0; background: none;
   color: var(--teal); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .reading p.cited { background: var(--teal-bg); border-left: 3px solid var(--teal); margin-left: -12px; padding: 6px 10px 6px 9px;
