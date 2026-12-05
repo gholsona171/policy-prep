@@ -59,6 +59,83 @@ function rank(questions, progress, seed) {
     .map((r) => r.q);
 }
 
+/* Review (Anton, 5 Dec 2026): the review questions that ride on top of a session go to
+   what gave you trouble, not to what you ace. In his words: the stuff where I was failing
+   or retested multiple times, or missed multiple times, or even missed, I should get those.
+
+   1. Each passed policy gets a share of the review places by how hard it was:
+        weight = 1 + retests + shaky
+      retests = its sittings that did not reach the pass mark; shaky = its items you have
+      missed at some point and have not since answered right SOLID times running. A policy
+      you passed first time and have never missed keeps the floor of 1, so it still turns
+      up now and then but no longer crowds the rest out.
+   2. Inside a policy, its questions in this order: wrong last time (missed most first),
+      missed before and not yet solid, never asked, not yet solid, then proven (right SOLID
+      times running); the stalest first among equals.
+   Nothing here is a dial. */
+const SOLID = 3;
+
+function itemHistory(progress) {
+  const item = new Map();   // itemId -> { seen, wrong, streak, lastAt, correct }
+  for (const a of progress.answers.slice().sort((x, y) => x.at - y.at)) {
+    const s = item.get(a.itemId) ?? { seen: 0, wrong: 0, streak: 0, lastAt: 0, correct: false };
+    s.seen++;
+    if (a.correct) s.streak++; else { s.wrong++; s.streak = 0; }
+    s.lastAt = a.at;
+    s.correct = a.correct;
+    item.set(a.itemId, s);
+  }
+  return item;
+}
+
+function pickReview(store, passedIds, simple, want, seed) {
+  if (!want || !passedIds.length) return [];
+  const progress = store.progress;
+  const hist = itemHistory(progress);
+  const asked = new Set(progress.answers.map((a) => a.questionId));
+  const retests = new Map();
+  for (const x of progress.sessions ?? []) {
+    if (x.pct < CONFIG.PASS_PCT) retests.set(x.currentId, (retests.get(x.currentId) ?? 0) + 1);
+  }
+  const tier = (q) => {
+    const s = hist.get(q.itemId);
+    if (s?.seen && !s.correct) return 0;                  // wrong last time
+    if (s?.wrong && s.streak < SOLID) return 1;           // missed before, not yet solid
+    if (!asked.has(q.id) || !s?.seen) return 2;           // never asked
+    return s.streak < SOLID ? 3 : 4;                      // not yet solid, then proven
+  };
+  const pools = passedIds.map((id, n) => {
+    const qs = shuffle(lens(store.banks[id], simple), seed + n)
+      .map((q) => ({ q, t: tier(q), s: hist.get(q.itemId) }))
+      .sort((x, y) => x.t - y.t || (y.s?.wrong ?? 0) - (x.s?.wrong ?? 0) || (x.s?.lastAt ?? 0) - (y.s?.lastAt ?? 0))
+      .map((r) => r.q);
+    const shaky = new Set(qs.filter((q) => { const s = hist.get(q.itemId); return s?.wrong && s.streak < SOLID; })
+      .map((q) => q.itemId)).size;
+    return { qs, w: 1 + (retests.get(id) ?? 0) + shaky, take: 0 };
+  }).filter((p) => p.qs.length);
+  // Places by weight (largest remainder), never more than a policy has; any left over go
+  // round again to the policies that still have questions.
+  let left = Math.min(want, pools.reduce((n, p) => n + p.qs.length, 0));
+  while (left > 0) {
+    const open = pools.filter((p) => p.take < p.qs.length);
+    const total = open.reduce((n, p) => n + p.w, 0);
+    const share = open.map((p) => ({ p, x: (left * p.w) / total }));
+    let given = 0;
+    for (const r of share) {
+      const k = Math.min(Math.floor(r.x), r.p.qs.length - r.p.take);
+      r.p.take += k;
+      given += k;
+    }
+    for (const r of share.sort((x, y) => (y.x % 1) - (x.x % 1) || y.p.w - x.p.w)) {
+      if (given >= left) break;
+      if (r.p.take < r.p.qs.length) { r.p.take++; given++; }
+    }
+    left -= given;
+    if (!given) break;
+  }
+  return pools.flatMap((p) => p.qs.slice(0, p.take));
+}
+
 /* Simple mode, added 25 Aug 2026 at Anton's explicit instruction, and he chose
    it knowing it reverses the 20 Aug whole-bank rule FOR THIS MODE ONLY: with
    simple on, a session is the section's key questions and the section can be
@@ -109,7 +186,6 @@ export function buildSession(store, seed = Date.now(), focusId = null,
 
   const passedIds = policies.filter((p) => p.passed && p.id !== current.id).map((p) => p.id);
   const currentPool = rank(lens(store.banks[current.id], simple), store.progress, seed);
-  const reviewPool = rank(passedIds.flatMap((id) => lens(store.banks[id], simple)), store.progress, seed + 1);
 
   /* The whole current policy, then review on top in the same 80/20 proportion as
      before. Review rides on top rather than eating into the section, because taking
@@ -118,7 +194,7 @@ export function buildSession(store, seed = Date.now(), focusId = null,
   const cur = currentPool;
   const wantReview = passedIds.length
     ? Math.round((cur.length * (1 - CONFIG.MIX_CURRENT)) / CONFIG.MIX_CURRENT) : 0;
-  const review = reviewPool.slice(0, wantReview);
+  const review = pickReview(store, passedIds, simple, wantReview, seed + 1);
 
   return {
     questions: shuffle(cur.concat(review), seed + 2),
