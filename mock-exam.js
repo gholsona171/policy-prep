@@ -12,7 +12,9 @@
    so a content update halfway through cannot change the paper. The clock is wall
    time, like the real room: closing the app does not stop it.
 
-   No imports on purpose: tools/test-mock.mjs can load this file as plain source. */
+   Each question's choices are dealt in a new order for every exam (choice-mix.js). */
+
+import { mixChoices } from './choice-mix.js';
 
 export const ITEMS = 100;
 export const MINUTES = 150;
@@ -35,7 +37,7 @@ export function newExam(pool, now, rand = Math.random) {
     if (questions.length === ITEMS) break;
     const avoid = q.avoid ?? [];
     if (barred.has(q.id) || avoid.some((id) => taken.has(id))) continue;
-    questions.push(q);
+    questions.push(mixChoices(q, rand));
     taken.add(q.id);
     avoid.forEach((id) => barred.add(id));
   }

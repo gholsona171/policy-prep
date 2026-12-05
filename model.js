@@ -5,6 +5,7 @@
 import { buildSession, gate, leeches, policyStats, CONFIG } from './engine.js';
 import { storeFor } from './store.js';
 import { passMark, unlockedAll } from './prefs.js';
+import { mixChoices, bankChoice } from './choice-mix.js';
 
 export { CONFIG };
 
@@ -110,7 +111,9 @@ export function startSession(course, focus = null, allowUnpassed = false) {
   const state = stateOf(course);
   const built = buildSession(engineView(course), Date.now(), focus, { allowUnpassed });
   if (!built.questions.length) return null;
-  state.open = { ...built, i: 0, right: 0, answered: 0, choice: null, savedAt: Date.now() };
+  // Each sitting deals every question's choices in a new order (choice-mix.js).
+  state.open = { ...built, questions: built.questions.map((q) => mixChoices(q)),
+    i: 0, right: 0, answered: 0, choice: null, savedAt: Date.now() };
   saveOf(course);
   return state.open;
 }
@@ -126,7 +129,7 @@ export function answer(course, n) {
   S.answered++;
   if (correct) S.right++;
   state.progress.answers.push({
-    at: Date.now(), policyId: q.policyId, itemId: q.itemId, questionId: q.id, choice: n, correct,
+    at: Date.now(), policyId: q.policyId, itemId: q.itemId, questionId: q.id, choice: bankChoice(q, n), correct,
   });
   S.savedAt = Date.now();
   saveOf(course);
