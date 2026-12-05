@@ -179,6 +179,10 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
   color: var(--teal); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .reading p.cited { background: var(--teal-bg); border-left: 3px solid var(--teal); margin-left: -12px; padding: 6px 10px 6px 9px;
   border-radius: 0 10px 10px 0; }
+.reading figure.fig { margin: 1.2em 0 1.4em; text-align: center; }
+.reading figure.fig img { display: block; max-width: 100%; max-height: 80vh; margin: 0 auto; border-radius: 10px; background: #fff; }
+.reading figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--text3, var(--text2)); }
+.reading figure.fig.cited { outline: 3px solid var(--teal); outline-offset: 6px; border-radius: 10px; }
 ::highlight(cite) { background-color: rgba(79, 209, 192, .35); color: var(--text); }
 .backq { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabh) + 14px + var(--sab)); z-index: 11;
   box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }

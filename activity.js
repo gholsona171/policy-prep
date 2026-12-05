@@ -22,7 +22,7 @@ function createTracker(env) {
   const CAP = 120;               // seconds per call (the server caps there too)
   const KEEP = 300;              // unsent seconds kept at most (offline)
   const GAP = 30 * 60000;        // hidden longer than this: a new session
-  const SIDES = ['updated', 'book1', 'archive', 'home'];
+  const SIDES = ['updated', 'book1', 'book2', 'archive', 'home'];
   let side = null;
   let screen = 'other';
   let id = null;
@@ -191,7 +191,7 @@ export function startActivity(where) {
   } catch (e) { /* never into the app */ }
 }
 
-/** Call on every route change: { side: 'updated' | 'book1' | 'home', screen }. */
+/** Call on every route change: { side: 'updated' | 'book1' | 'book2' | 'home', screen }. */
 export function setActivity(where) {
   try {
     if (!tracker) startActivity(where); else tracker.set(where);

@@ -16,6 +16,7 @@ const SIDES = [
   ['book1', 'Book 1', 'minutes_book1'],
   ['archive', 'Archive', 'minutes_archive'],
   ['home', 'Home', 'minutes_home'],
+  ['book2', 'Book 2', 'minutes_book2'],   // last: the older sides keep their colours
 ];
 const SIDE_NAME = Object.fromEntries(SIDES.map(([k, n]) => [k, n]));
 
@@ -54,7 +55,7 @@ export function summaryText({ grantedAt, daysActive, activeSeconds, lastSeen, an
 }
 
 const STYLE = `<style id="act-style">
-  .act { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --ans: #7D8794; }
+  .act { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #9b6bd6; --ans: #7D8794; }
   .act .arow { display: block; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px;
     background: var(--card); border: 1px solid var(--line); color: inherit; }
   .act .arow .who { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }

@@ -29,7 +29,7 @@ function showCite(box, cite) {
   for (let n = walk.nextNode(); n; n = walk.nextNode()) { nodes.push({ n, at: s.length }); s += `${n.data}
 `; }
   const hit = locate(s, cite);
-  if (!hit) return false;
+  if (!hit) return showCiteFigure(box, cite);
   const spot = (off) => {
     let k = nodes.length - 1;
     while (k > 0 && nodes[k].at > off) k--;
@@ -45,6 +45,16 @@ function showCite(box, cite) {
   box.querySelectorAll('p').forEach((p) => { if (range.intersectsNode(p)) p.classList.add('cited'); });
   const top = range.getBoundingClientRect().top + window.scrollY;
   window.scrollTo({ top: Math.max(0, top - 140), behavior: 'smooth' });
+  return true;
+}
+
+/** A quote from a diagram (its words are the picture's, not text on the page): mark the
+    diagram that says it and scroll to it. */
+function showCiteFigure(box, cite) {
+  const fig = [...box.querySelectorAll('figure.fig')].find((f) => locate(`${f.dataset.said}\n`, cite));
+  if (!fig) return false;
+  fig.classList.add('cited');
+  window.scrollTo({ top: Math.max(0, fig.getBoundingClientRect().top + window.scrollY - 140), behavior: 'smooth' });
   return true;
 }
 
@@ -92,6 +102,14 @@ export function formatReading(text) {
     let para = [];
     const flush = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; };
     for (const l of lines) {
+      // A book's picture (Book 2): [figure data:image/jpeg;base64,...|caption|what it says].
+      const fig = l.match(/^\[figure (data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+)\|([^|]*)\|([^|]*)\]$/);
+      if (fig) {
+        flush();
+        out.push(`<figure class="fig" data-said="${esc(fig[3])}"><img src="${fig[1]}" alt="${esc(fig[3])}" loading="lazy">
+          <figcaption>${esc(fig[2])}</figcaption></figure>`);
+        continue;
+      }
       const page = l.match(/^\[p\. (\d+)\]$/);
       if (page) { flush(); out.push(`<div class="pagemark" id="page-${page[1]}">Page ${page[1]}</div>`); continue; }
       const m = l.match(/^(\d{2,3}\.\d+\s*-\s*[\d.]+)\s+(.*)$/);

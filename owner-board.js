@@ -9,7 +9,7 @@ import { rpc } from './supa.js';
 import { esc, plural } from './view.js';
 import { ago } from './activity-view.js';
 
-const COURSES = [['updated', 'Updated'], ['book1', 'Book 1']];
+const COURSES = [['updated', 'Updated'], ['book1', 'Book 1'], ['book2', 'Book 2']];
 
 const STYLE = `<style id="ob-style">
   .ob .seg { display: flex; gap: 8px; }
@@ -40,7 +40,7 @@ export async function renderOwnerBoard(el, go, arg = '') {
   box.innerHTML = `<div class="top"><button class="pill-btn" id="back">‹ Back</button></div>
     <h1 class="hero" style="font-size:28px;margin:8px 0 6px">My leaderboard</h1>
     <div class="meta small" style="margin-bottom:14px">Only you see this. Everyone is ranked, including people
-      who did not choose a public name. Ranked by ${course === 'book1' ? 'pillars' : 'policies'} passed, then average pass score.</div>
+      who did not choose a public name. Ranked by ${{ book1: 'pillars', book2: 'chapters' }[course] ?? 'policies'} passed, then average pass score.</div>
     <div class="stack">
       <div class="seg">${COURSES.map(([id, label]) => `<button data-c="${id}" aria-pressed="${id === course}">${label}</button>`).join('')}</div>
       <input class="search" id="q" type="search" placeholder="Search email or name" autocomplete="off">

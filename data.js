@@ -21,18 +21,23 @@ const UPDATED = {
   grouped: true,                 // rows grouped by series (100s, 200s, ...)
 };
 
-/** A book whose chapters are studied like policies. Routes live under #/book/<n>. */
-const bookCourse = (n) => ({
+/** A book whose parts are studied like policies. Routes live under #/book/<n>.
+    unit: what its parts are called (Book 1's are pillars, Book 2's chapters). */
+const bookCourse = (n, unit) => ({
   id: `book${n}`,
   book: n,
   name: `Book ${n}`,
-  unit: ['pillar', 'pillars'],
+  unit,
   base: `#/book/${n}`,
   home: `#/book/${n}`,
   grouped: false,
 });
 
-export const COURSES = { updated: UPDATED, book1: bookCourse(1) };
+export const COURSES = {
+  updated: UPDATED,
+  book1: bookCourse(1, ['pillar', 'pillars']),
+  book2: bookCourse(2, ['chapter', 'chapters']),
+};
 
 /** The study books shown on the home screen. A book with a `course` is studyable. */
 export const BOOKS = [
@@ -40,7 +45,10 @@ export const BOOKS = [
     n: 1, title: "Final Report of the President's Task Force on 21st Century Policing", detail: 'pp. 9-68',
     exam: 'All exams', course: COURSES.book1,
   },
-  { n: 2, title: 'Challenging the Law Enforcement Organization', detail: '2022', exam: 'Sergeant & Lieutenant', course: null },
+  {
+    n: 2, title: 'Challenging the Law Enforcement Organization', detail: 'Jack E. Enter, 2022',
+    exam: 'Sergeant & Lieutenant', course: COURSES.book2,
+  },
   { n: 3, title: 'Bleeding Out', detail: 'Thomas Abt, 2026', exam: 'Detective', course: null },
 ];
 

@@ -74,7 +74,7 @@ function parse(hash) {
   const book = hash.match(/^#\/book\/(\d+)(\/.*)?$/);
   if (book) {
     const b = BOOKS.find((x) => String(x.n) === book[1]);
-    if (!b?.course) return { home: true };   // Books 2 and 3 are "coming soon" on the home screen
+    if (!b?.course) return { home: true };   // a book with no course (Book 3) is "coming soon" on the home screen
     const [, page = '', arg = ''] = (book[2] ?? '').match(/^\/?([a-z]*)\/?(.*)$/) ?? [];
     return { spec: b.course, page: page || 'study', arg };
   }
@@ -99,7 +99,7 @@ async function route() {
   // Time in use is booked to the side and screen on show (activity.js).
   setActivity(r.home ? { side: 'home', screen: 'home' }
     : own ? { side: 'home', screen: own }
-    : { side: r.spec.id === 'book1' ? 'book1' : 'updated', screen: r.page });
+    : { side: r.spec.book ? r.spec.id : 'updated', screen: r.page });
   if (r.activity) return renderActivity(frame(null), go, decodeURIComponent(r.arg || ''));
   if (r.ownerboard) return renderOwnerBoard(frame(null), go, decodeURIComponent(r.arg || ''));
   if (r.settings) return renderSettings(frame(null), lastHash, go);
