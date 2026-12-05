@@ -14,6 +14,7 @@ import { partRow } from './study.js';
 import { mountAudio } from './audio.js';
 import { mountBest } from './board.js';
 import { locate } from './cite-find.js';
+import { mountReadAlong } from './readalong.js';
 
 let pendingCite = null;     // { course, id, cite, back } from a test answer or a result, used once
 
@@ -174,5 +175,6 @@ export async function renderReadPolicy(el, course, id, go) {
   } else slot.remove();
   el.querySelector('#text').innerHTML = text.trim() ? formatReading(text) : `<p class="meta">No reading text for this ${word} yet.</p>`;
   if (cite) showCite(el.querySelector('#text'), cite);
+  mountReadAlong(el.querySelector('#text'), spec, p);   // highlight follows the narration
   return undefined;
 }

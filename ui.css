@@ -183,6 +183,8 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
 .reading figure.fig img { display: block; max-width: 100%; max-height: 80vh; margin: 0 auto; border-radius: 10px; background: #fff; }
 .reading figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--text3, var(--text2)); }
 .reading figure.fig.cited { outline: 3px solid var(--teal); outline-offset: 6px; border-radius: 10px; }
+::highlight(ra-sent) { background-color: rgba(242, 201, 76, .16); }
+::highlight(ra-word) { background-color: #f2c94c; color: #1b1400; }
 ::highlight(cite) { background-color: rgba(79, 209, 192, .35); color: var(--text); }
 .backq { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabh) + 14px + var(--sab)); z-index: 11;
   box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }
@@ -190,8 +192,8 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
   width: calc(100% - 32px); max-width: 528px; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
   border: 1px solid var(--line2); border-radius: 16px; background: var(--card); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }
 .floatplay[hidden] { display: none; }
-main.with-tabs .floatplay { bottom: calc(var(--tabh) + 14px + var(--sab)); }
-main.with-tabs .floatplay.withq { bottom: calc(var(--tabh) + 76px + var(--sab)); }
+.floatplay.overtabs { bottom: calc(var(--tabh) + 14px + var(--sab)); }
+.floatplay.overtabs.withq { bottom: calc(var(--tabh) + 76px + var(--sab)); }
 .floatplay.withq { bottom: calc(76px + var(--sab)); }
 .floatplay .btn { min-height: 44px; padding: 0 12px; }
 .floatplay #fplay { flex: 1; }

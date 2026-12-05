@@ -53,7 +53,7 @@ export const {
 } = E;
 
 /** Build number. The update push compares it with app_release.min_build. */
-export const BUILD = 112;
+export const BUILD = 113;
 export const APP_VERSION = `build ${BUILD}${TEST_COPY ? ' (test)' : ''}`;
 
 /** One phone is one device for every build and the live app: the lock is per phone. */

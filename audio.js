@@ -48,6 +48,9 @@ const trackNow = () => (current ? current.list[current.i] : null);
 const say = (t) => { const m = $('audmsg'); if (m) m.textContent = t; };
 
 /** The chapter `d` steps from `i` in a list of `n` (-1 previous, +1 next), or null at either end. */
+/** The track now in the player (`<course>/<id>`), or null: read along follows it. */
+export const narrationKey = () => audioFor;
+
 export const stepChapter = (n, i, d) => (Number.isInteger(i) && i + d >= 0 && i + d < n ? i + d : null);
 
 /** Where a book's list starts: the chapter last listened to (bookPlace), else the first. */
@@ -70,7 +73,9 @@ const SILENCE = (() => {
 function paint() {
   const a = el();
   const t = trackNow();
-  if (!a || !$('audplay') || !t) return;
+  if (!a) return;
+  paintFloat(a, !!audioFor && a.duration > 0);
+  if (!$('audplay') || !t) return;
   const loaded = audioFor === t.k && a.duration > 0;
   $('audplay').textContent = loaded && !a.paused ? 'Pause' : loaded && a.currentTime > 1 ? 'Resume' : 'Play';
   for (const id of ['audseek', 'audback', 'audfwd', 'audstop']) $(id).disabled = !loaded;
@@ -82,22 +87,25 @@ function paint() {
   if ($('audprev')) $('audprev').disabled = current.i === 0;
   if ($('audnext')) $('audnext').disabled = current.i >= current.list.length - 1;
   document.querySelectorAll('[data-chapter]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.chapter) === current.i)));
-  paintFloat(a, loaded);
 }
 
 /* The floating player (Anton, 4 Dec 2026): reading along while listening, the Listen card
-   scrolls away and pausing meant scrolling back up. Once the card is off screen and this
-   card's narration has been started, a small bar with -15s, Play/Pause and +30s stays
-   above the tab bar until the card comes back into view or the narration is stopped. */
+   scrolls away and pausing meant scrolling back up. Once narration has been started, a
+   small bar with -15s, Play/Pause and +30s shows on every screen (the part's PDF
+   included, Anton 5 Dec 2026) except while a Listen card is in view, until the narration
+   is stopped. It is made once, at the end of <body> beside the <audio> element, outside
+   the screens, so no screen redraw removes it. */
 let cardOut = false;
 let cardWatch = null;
 function paintFloat(a, loaded) {
   const f = $('audfloat');
   if (!f) return;
-  const show = cardOut && loaded && (!a.paused || a.currentTime > 1);
+  const card = document.querySelector('.listen');
+  const show = loaded && (!card || cardOut) && (!a.paused || a.currentTime > 1);
   f.hidden = !show;
   if (!show) return;
   f.classList.toggle('withq', !!$('backq'));
+  f.classList.toggle('overtabs', !!document.querySelector('main.with-tabs'));
   $('fplay').textContent = a.paused ? 'Play' : 'Pause';
   $('ftime').textContent = `${clock(a.currentTime)} / ${clock(a.duration)}`;
 }
@@ -312,15 +320,7 @@ function mount(slot, ctx) {
   slot.innerHTML = `<div class="card listen stack tight" data-tour="p-audio">
       <div class="label">Listen</div>
       ${many ? '<div class="strong" id="audtitle"></div>' : ''}
-      ${controls(many)}</div>
-    <div class="floatplay" id="audfloat" hidden>
-      <button class="btn quiet" id="fback" aria-label="Back 15 seconds">-15s</button>
-      <button class="btn" id="fplay">Pause</button>
-      <button class="btn quiet" id="ffwd" aria-label="Forward 30 seconds">+30s</button>
-      <span class="ftime" id="ftime"></span></div>`;
-  $('fplay').onclick = playPause;
-  $('fback').onclick = () => skip(-SKIP_BACK);
-  $('ffwd').onclick = () => skip(SKIP_FWD);
+      ${controls(many)}</div>`;
   if (cardWatch) cardWatch.disconnect();
   cardOut = false;
   if ('IntersectionObserver' in window) {
@@ -405,5 +405,26 @@ function wire() {
     reportError(`audio element error ${code} on ${audioFor}: ${a.error?.message ?? ''}`, audioTrace.join('\n'));
   });
   a.addEventListener('timeupdate', () => { if (!audioFor) return; remember(); paint(); });
+  // The floating bar, made and wired once. It only shows while narration is loaded, which
+  // is the card's own track unless a later card has not taken it over yet.
+  const bar = document.createElement('div');
+  bar.className = 'floatplay';
+  bar.id = 'audfloat';
+  bar.hidden = true;
+  bar.innerHTML = `<button class="btn quiet" id="fback" aria-label="Back 15 seconds">-15s</button>
+    <button class="btn" id="fplay">Pause</button>
+    <button class="btn quiet" id="ffwd" aria-label="Forward 30 seconds">+30s</button>
+    <span class="ftime" id="ftime"></span>`;
+  document.body.append(bar);
+  $('fplay').onclick = () => {
+    if (trackNow()?.k === audioFor) playPause();
+    else if (a.paused) a.play().catch(() => {});
+    else { pausedByUser++; a.pause(); }
+  };
+  $('fback').onclick = () => skip(-SKIP_BACK);
+  $('ffwd').onclick = () => skip(SKIP_FWD);
+  // A new screen (the part's PDF, another tab) decides whether the bar shows: repaint once
+  // it has been drawn.
+  window.addEventListener('hashchange', () => { setTimeout(paint, 60); setTimeout(paint, 600); });
 }
 wire();
