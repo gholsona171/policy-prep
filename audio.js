@@ -97,11 +97,17 @@ function paint() {
    the screens, so no screen redraw removes it. */
 let cardOut = false;
 let cardWatch = null;
+/** The screen the hash names: 'read', 'pdf', 'test', ... ('' for Home and the like). */
+const screenNow = () => (location.hash.match(/^#(?:\/book\/[^/]+)?\/([a-z]+)/) ?? [])[1] ?? '';
+/** The bar belongs to the reading side only: a part's text, its PDF, a book's chapter
+    list and report (Anton, 5 Dec 2026: not on a test, the exam, Home or the totals). */
+const BAR_SCREENS = ['read', 'pdf', 'listen', 'report'];
+
 function paintFloat(a, loaded) {
   const f = $('audfloat');
   if (!f) return;
   const card = document.querySelector('.listen');
-  const show = loaded && (!card || cardOut) && (!a.paused || a.currentTime > 1);
+  const show = loaded && BAR_SCREENS.includes(screenNow()) && (!card || cardOut) && (!a.paused || a.currentTime > 1);
   f.hidden = !show;
   if (!show) return;
   f.classList.toggle('withq', !!$('backq'));
@@ -425,6 +431,10 @@ function wire() {
   $('ffwd').onclick = () => skip(SKIP_FWD);
   // A new screen (the part's PDF, another tab) decides whether the bar shows: repaint once
   // it has been drawn.
-  window.addEventListener('hashchange', () => { setTimeout(paint, 60); setTimeout(paint, 600); });
+  // A test or the exam stops the narration: nobody listens while answering.
+  window.addEventListener('hashchange', () => {
+    if (['test', 'exam'].includes(screenNow()) && audioFor && !a.paused) { pausedByUser++; a.pause(); }
+    setTimeout(paint, 60); setTimeout(paint, 600);
+  });
 }
 wire();
