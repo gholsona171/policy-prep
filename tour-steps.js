@@ -134,7 +134,7 @@ export function build(ctx) {
   add({ id: 'home-soon', where: 'Home', el: 'home-soon', title: 'Books 2 and 3',
     text: 'Coming soon. They light up here as soon as they\'re ready, no update needed.' });
   add({ id: 'home-account', where: 'Home', el: 'home-account', title: 'Your account',
-    text: 'Who\'s signed in and when you last synced. Study settings, Account & settings (your password) and Sign out live here.' });
+    text: 'Who\'s signed in and when you last synced. Settings (including your password) and Sign out live here.' });
   add({ id: 'home-suggest', where: 'Home', el: 'home-suggest', title: 'Suggestions',
     text: 'Ideas, problems, a question you think is wrong: write to us here. Replies show up on the same screen.' });
   add({ id: 'home-go', where: 'Home', el: 'home-updated', tap: 'nav', title: 'Let\'s go in', text: 'Tap Updated.' });
@@ -230,8 +230,8 @@ export function build(ctx) {
   add({ id: 'st-suggest', where: 'Settings', el: 'st-suggest', title: 'Suggestions',
     text: 'The same Suggestions screen as on Home: write to us, and read the replies.' });
   add({ id: 'st-tour', where: 'Settings', el: 'st-tour', title: 'Replay the tour', text: 'See this walkthrough again any time.' });
-  add({ id: 'st-account', where: 'Settings', el: 'st-account', title: 'Password and account',
-    text: 'Change your password on the Archive side. One sign-in covers both.' });
+  add({ id: 'st-account', where: 'Settings', el: 'st-account', title: 'Your password',
+    text: 'Change your password right here. One sign-in covers the whole app, Archive included.' });
   add({ id: 'st-back', where: 'Settings', el: 'st-back', tap: 'nav', title: 'Back', text: 'Tap ‹ Back.' });
 
   /* Book 1 */

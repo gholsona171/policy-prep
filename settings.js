@@ -12,14 +12,15 @@
      own profiles row) and "Show the leaderboard". Owner, 3 Dec 2026: only people who
      choose a name are on the board (035), and others see only that name.
    - Help: Suggestions (suggest.js) and Replay the tour (tour.js).
-   - Account: password and account stay on the archive side (link).
+   - Your password: change it here (supa.js changePassword, as the archive's pwSave), so
+     nothing needs the Archive's Settings any more (Anton, 5 Dec 2026).
    - Owner (masters only, added once is_master says so): Customers (customers.js), Activity, My leaderboard (owner-board.js)
      and the Suggestions inbox. */
 
 import { setPref, speakOn, setSpeak, unlockedAll, passMark, leaderboardOn } from './prefs.js';
 import { esc } from './view.js';
 import { startTour } from './tour.js';
-import { rpc, db, currentUserId } from './supa.js';
+import { rpc, db, currentUserId, changePassword } from './supa.js';
 import { forgetBoards } from './board.js';
 import { newSuggestions, inboxLabel } from './inbox-badge.js';
 
@@ -78,8 +79,16 @@ export function renderSettings(el, back, go) {
         <button class="btn quiet wide" id="replaytour" data-tour="st-tour">Replay the tour</button>
       </div>
       <div class="card stack tight">
-        <div class="label">Account</div>
-        <a class="btn quiet wide" href="archive/" style="text-decoration:none" data-tour="st-account">Password &amp; account (Archive side)</a>
+        <div class="label">Your password</div>
+        <div class="stack tight" data-tour="st-account">
+          <input class="search" type="password" id="pwNew" placeholder="New password, at least 8 characters"
+            autocomplete="new-password" autocapitalize="none" spellcheck="false">
+          <input class="search" type="password" id="pwAgain" placeholder="Type it again"
+            autocomplete="new-password" autocapitalize="none" spellcheck="false">
+          <button class="btn ghost wide" id="pwSave">Change my password</button>
+          <div class="meta small tealtxt" id="pwMsg" role="status"></div>
+          <div class="meta small">One password covers the Updated side, the books and the Archive.</div>
+        </div>
       </div>
       <div id="ownerslot"></div>
     </div>`;
@@ -88,6 +97,20 @@ export function renderSettings(el, back, go) {
   const flip = (b) => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return on; };
   $('back').onclick = () => go(back || '#/');
   $('replaytour').onclick = () => startTour(go);
+  $('pwSave').onclick = async () => {
+    const a = $('pwNew').value;
+    if (a.length < 8) { $('pwMsg').textContent = 'At least 8 characters.'; return; }
+    if (a !== $('pwAgain').value) { $('pwMsg').textContent = 'Those two do not match.'; return; }
+    $('pwSave').disabled = true;
+    $('pwMsg').textContent = 'Changing...';
+    try {
+      await changePassword(a);
+      $('pwNew').value = '';
+      $('pwAgain').value = '';
+      $('pwMsg').textContent = 'Done. Use the new one next time you sign in.';
+    } catch (e) { $('pwMsg').textContent = navigator.onLine ? e.message : 'Needs a connection. Try again on signal.'; }
+    $('pwSave').disabled = false;
+  };
   // The owner's card: added only for a master account; the functions behind it refuse
   // everyone else regardless.
   rpc('is_master').then((m) => {
@@ -95,6 +118,7 @@ export function renderSettings(el, back, go) {
     $('ownerslot').outerHTML = `<div class="card stack tight" id="ownercard">
         <div class="label">Owner</div>
         <a class="btn quiet wide" href="#/customers" style="text-decoration:none">Customers: add, revoke, devices</a>
+        <a class="btn quiet wide" href="#/controls" style="text-decoration:none">App switches: sign-ups, PDF, read first</a>
         <a class="btn quiet wide" href="#/activity" style="text-decoration:none">Activity</a>
         <a class="btn quiet wide" href="#/ownerboard" style="text-decoration:none">My leaderboard</a>
         <a class="btn quiet wide" href="#/suggestions" id="inboxlink" style="text-decoration:none">Suggestions inbox</a>

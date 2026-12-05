@@ -13,7 +13,7 @@
    never collide with the archive's (plain policy ids).
 
    The owner's switches (app_settings: allow_self_signup, show_pdf, require_read_first)
-   are read on every sync, never written, and kept on the phone because the table can
+   are read on every sync (written only by the owner, on #/controls, owner-controls.js), and kept on the phone because the table can
    only be read once signed in. */
 
 import { NS, PREFS_KEY } from './config.js';

@@ -64,11 +64,13 @@ function rank(questions, progress, seed) {
    or retested multiple times, or missed multiple times, or even missed, I should get those.
 
    1. Each passed policy gets a share of the review places by how hard it was:
-        weight = 1 + retests + shaky
+        weight = 1 + shaky + (retests, while shaky > 0)
       retests = its sittings that did not reach the pass mark; shaky = its items you have
-      missed at some point and have not since answered right SOLID times running. A policy
-      you passed first time and have never missed keeps the floor of 1, so it still turns
-      up now and then but no longer crowds the rest out.
+      missed at some point and have not since answered right SOLID times running. Retests
+      count only while the policy still has a shaky item: once you have proven every miss
+      there, a hard history no longer earns it extra places. A policy you have proven
+      keeps the floor of 1, so it still turns up now and then but no longer crowds the
+      rest out.
    2. Inside a policy, its questions in this order: wrong last time (missed most first),
       missed before and not yet solid, never asked, not yet solid, then proven (right SOLID
       times running); the stalest first among equals.
@@ -111,7 +113,7 @@ function pickReview(store, passedIds, simple, want, seed) {
       .map((r) => r.q);
     const shaky = new Set(qs.filter((q) => { const s = hist.get(q.itemId); return s?.wrong && s.streak < SOLID; })
       .map((q) => q.itemId)).size;
-    return { qs, w: 1 + (retests.get(id) ?? 0) + shaky, take: 0 };
+    return { qs, w: 1 + shaky + (shaky ? (retests.get(id) ?? 0) : 0), take: 0 };
   }).filter((p) => p.qs.length);
   // Places by weight (largest remainder), never more than a policy has; any left over go
   // round again to the policies that still have questions.

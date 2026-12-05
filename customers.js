@@ -8,7 +8,11 @@
    (master_add_customer, master_list_customers, master_release_device,
    master_reset_password, master_revoke), so hiding the link from customers is a courtesy,
    not the security. Passwords cannot be shown later (stored one-way): a new account or a
-   reset shows the password once, in a block that copies on tap. */
+   reset shows the password once.
+
+   Anton, 5 Dec 2026: the link to give people sits at the top with its own Copy button,
+   and the handout copies as a message ready to send: the app link, how to put it on
+   the home screen, their email and their password. */
 
 import { rpc } from './supa.js';
 import { esc, plural } from './view.js';
@@ -21,7 +25,7 @@ const STYLE = `<style id="cu-style">
     background: var(--card); color: var(--text2); font-weight: 600; }
   .cu .seg button[aria-pressed="true"] { color: var(--teal); border-color: var(--teal-line); }
   .cu .handout { padding: 16px; border-radius: 16px; background: var(--teal-bg); border: 1px solid var(--teal-line);
-    font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }
+    font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
   .cu .crow { padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
   .cu .crow .who { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   .cu .crow .nums { font-size: 13px; color: var(--dim); margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -45,6 +49,18 @@ function rollPassword() {
 
 const day = (t) => String(t ?? '').slice(0, 10);
 
+/** This app's own address (the live one on the live app, the test one on the test link). */
+export const appLink = () => (location.origin + location.pathname).replace(/(index|tour-dev)\.html$/, '');
+
+/** What gets pasted into a text or email for a new customer. */
+const message = (email, password) => [
+  `Policy Prep: ${appLink()}`,
+  'Open it in Safari, tap Share, then Add to Home Screen.',
+  `Email: ${email}`,
+  `Password: ${password}`,
+  'You will choose your own password the first time you sign in.',
+].join('\n');
+
 export async function renderCustomers(el, go) {
   el.innerHTML = `${STYLE}<div class="cu"><div class="loading">Loading</div></div>`;
   const box = el.querySelector('.cu');
@@ -57,6 +73,11 @@ export async function renderCustomers(el, go) {
     <div class="meta small" style="margin-bottom:14px">Only you see this. Add a paying person, give a new
       password, free a device or take access away.</div>
     <div class="stack">
+      <div class="card stack tight">
+        <div class="label">The link to give people</div>
+        <div style="overflow-wrap:anywhere;font-weight:600" id="link"></div>
+        <button class="btn ghost wide" id="copylink">Copy the link</button>
+      </div>
       <div class="meta small tealtxt" id="msg" role="status"></div>
       <div class="handout" id="handout" hidden></div>
       <button class="btn wide" id="addbtn">Add a person</button>
@@ -85,6 +106,12 @@ export async function renderCustomers(el, go) {
   const $ = (id) => box.querySelector(`#${id}`);
   const say = (t) => { $('msg').textContent = t; };
   $('back').onclick = () => go('#/settings');
+  $('link').textContent = appLink();
+  $('copylink').onclick = () => {
+    navigator.clipboard?.writeText(appLink())
+      .then(() => say('Link copied. Paste it to them.'))
+      .catch(() => say('Could not copy. The address is above.'));
+  };
 
   let days = '';
   const showForm = (open) => {
@@ -101,13 +128,16 @@ export async function renderCustomers(el, go) {
     $('email').focus();
   };
   const handout = (title, email, password, foot) => {
-    $('handout').innerHTML = `<b>${esc(title)}</b><br>${esc(email)}<br>${esc(password)}<br>
-      <span class="meta small">${esc(foot)}</span>`;
+    $('handout').innerHTML = `<b>${esc(title)}</b><br>${esc(appLink())}<br>${esc(email)}<br>${esc(password)}<br>
+      <span class="meta small">${esc(foot)}</span>
+      <button class="btn wide" id="copymsg" style="margin-top:10px">Copy message to send</button>`;
     $('handout').hidden = false;
-    $('handout').onclick = () => {
-      navigator.clipboard?.writeText(`${email}\n${password}`).then(() => say('Copied.')).catch(() => {});
+    $('copymsg').onclick = () => {
+      navigator.clipboard?.writeText(message(email, password))
+        .then(() => say('Copied: the link, their email and password. Paste it into a text or email to them.'))
+        .catch(() => say('Could not copy. Read the lines above to them.'));
     };
-    say('Read those two lines to them. Tap them to copy.');
+    say('Tap Copy message to send, then paste it to them.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
