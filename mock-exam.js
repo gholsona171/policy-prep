@@ -90,9 +90,10 @@ const KEYS = 'ABCD';
 
 /** Draws the exam in `el`. `storageKey` (the running exam) must be unique to the course
     and the signed-in account. history(): finished exams, oldest first. onResult(r): a
-    finished exam, with an id and the per-policy breakdown. */
+    finished exam, with an id and the per-policy breakdown. onPhase('intro' | 'exam'): which
+    screen is up, so the host can hide what belongs next to the intro only. */
 export function mountMockExam(el, {
-  pool, storageKey, titleOf = (id) => id, onExit, onResult, history = () => [], now = Date.now,
+  pool, storageKey, titleOf = (id) => id, onExit, onResult, history = () => [], now = Date.now, onPhase,
 }) {
   const empty = { exam: null };
   let state = read();
@@ -108,6 +109,7 @@ export function mountMockExam(el, {
   function paint(html) { stop(); el.innerHTML = `<div class="stack">${html}</div>`; window.scrollTo(0, 0); }
 
   function intro() {
+    onPhase?.('intro');
     const past = history().slice(-5).reverse();
     const count = Math.min(ITEMS, pool.length);
     paint(`<div class="card focus" data-tour="e-intro">
@@ -149,6 +151,7 @@ export function mountMockExam(el, {
   const startClock = () => { ticker = setInterval(tick, 1000); tick(); };
 
   function question() {
+    onPhase?.('exam');
     const x = state.exam; const q = x.questions[x.i]; const last = x.i === x.questions.length - 1;
     paint(`${header()}
       <div class="stem">${esc(q.stem)}</div>
@@ -205,6 +208,7 @@ export function mountMockExam(el, {
   }
 
   function result(x, r) {
+    onPhase?.('exam');
     const per = perPolicy(x);
     const weak = Object.entries(per).filter(([, p]) => p.right < p.asked).sort((a, b) => (b[1].asked - b[1].right) - (a[1].asked - a[1].right));
     const missed = x.questions.map((q, n) => ({ q, n })).filter(({ q, n }) => x.picks[n] !== q.answer);

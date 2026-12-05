@@ -32,6 +32,7 @@ async function pushProgress(spec, state) {
       body: pendingA.map((a) => ({
         user_id: uid, course, policy_id: a.policyId, item_id: a.itemId,
         question_id: a.questionId, choice: a.choice, correct: a.correct, at: iso(a.at),
+        via_misses: a.viaMisses === true,   // given in the My misses test (misses.js, migration 038)
       })),
     });
     pendingA.forEach((a) => { a.synced = true; });
@@ -69,13 +70,13 @@ async function pushProgress(spec, state) {
 
 const mapAnswers = (rows) => rows.map((a) => ({
   at: Date.parse(a.at), policyId: a.policy_id, itemId: a.item_id,
-  questionId: a.question_id, choice: a.choice, correct: a.correct, synced: true,
+  questionId: a.question_id, choice: a.choice, correct: a.correct, viaMisses: a.via_misses === true, synced: true,
 }));
 const mapSessions = (rows) => rows.map((s) => ({
   id: s.id, at: Date.parse(s.at), currentId: s.policy_id,
   currentCount: s.current_count, asked: s.asked, right: s.correct, pct: s.pct, synced: true,
 }));
-const A_COLS = 'policy_id,item_id,question_id,choice,correct,at';
+const A_COLS = 'policy_id,item_id,question_id,choice,correct,at,via_misses';
 const S_COLS = 'id,policy_id,current_count,asked,correct,pct,at';
 
 async function fullProgressPull(spec, state) {

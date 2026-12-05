@@ -2,7 +2,7 @@
    #/settings: this person's own study settings (from Home and every Progress tab).
    #/suggest: write to the owner and read the replies (Home, Settings, "Report this question").
    #/suggestions: the owner's suggestion inbox (master only, linked from Settings).
-   Updated side: #/ home · #/study · #/test · #/result · #/exam · #/read · #/read/<id> · #/pdf/<id> · #/progress
+   Updated side: #/ home · #/study · #/test · #/result · #/exam · #/misses · #/read · #/read/<id> · #/pdf/<id> · #/progress
    A book with questions: the same pages under #/book/<n>, whose own screen is its Study tab
      (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress),
      and for a book with a whole report: .../report (the full PDF) · .../listen (every chapter).
@@ -20,6 +20,7 @@ import { renderProgress } from './progress.js';
 import { renderPdf, renderReport } from './pdfview.js';
 import { renderListen } from './wholebook.js';
 import { mountMockExam } from './mock-exam.js';
+import { missesCard, renderMisses } from './misses.js';
 import { storeFor, mockKey } from './store.js';
 import { signedIn } from './supa.js';
 import { syncAll, kick } from './sync.js';
@@ -52,8 +53,12 @@ function mountExam(el, c) {
   const store = storeFor(spec);
   el.innerHTML = `<div class="top" style="margin-bottom:8px"><h1>Exam</h1></div>
     ${spec.book ? `<div class="meta" style="margin-bottom:12px">${esc(spec.name)} · questions from all ${count(c, c.policies.length)}</div>` : ''}
-    <div id="mock"></div>`;
+    <div id="missslot" style="margin-bottom:14px"></div><div id="mock"></div>`;
+  // "My misses" sits above the mock exam's intro and steps aside while an exam is running.
+  const slot = el.querySelector('#missslot');
+  slot.append(missesCard(c, go));
   return mountMockExam(el.querySelector('#mock'), {
+    onPhase: (phase) => { slot.hidden = phase !== 'intro'; },
     pool: c.policies.flatMap((p) => c.banks[p.id].questions),
     storageKey: mockKey(spec),
     titleOf: (id) => titleOf(c, id),
@@ -101,7 +106,7 @@ async function route() {
   if (r.home) return renderHome(frame(null)).then(() => maybeStartTour(go));
 
   const { spec, page, arg } = r;
-  const tab = { study: 'study', exam: 'exam', read: 'read', pdf: 'read', progress: 'progress', report: 'study', listen: 'study' }[page] ?? null;
+  const tab = { study: 'study', exam: 'exam', misses: 'exam', read: 'read', pdf: 'read', progress: 'progress', report: 'study', listen: 'study' }[page] ?? null;
   const el = frame(tab, spec);
   let c;
   try {
@@ -124,6 +129,7 @@ async function route() {
   if (page === 'listen' && spec.book) return renderListen(el, c, go);
   if (page === 'progress') return renderProgress(el, c, go);
   if (page === 'exam') { stopPage = mountExam(el, c); return undefined; }
+  if (page === 'misses') return renderMisses(el, c, go);
   return go(href(spec));
 }
 

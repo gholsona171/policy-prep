@@ -17,6 +17,7 @@ const fresh = (uid = null) => ({
   progress: { answers: [], sessions: [] },   // answers and sessions carry synced: true once on the server
   passed: {},                                // id -> { at, pct, mark }
   open: null,                                // a test started and not finished
+  drill: null,                               // the running "My misses" test (misses.js)
   epoch: null,                               // the server's progress epoch this copy matches
   mocks: [],                                 // finished mock exams: { id, at, asked, right, pct, ..., synced }
 });

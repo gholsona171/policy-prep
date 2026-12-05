@@ -21,8 +21,9 @@ import { readCite } from './read.js';
 
 const KEYS = 'ABCD';
 
-/** The "Explain it" panel for an answered question, or '' when it has none. */
-function explainHtml(q) {
+/** The "Explain it" panel for an answered question, or '' when it has none (also used by
+    the misses test, misses.js, with wireExplain). */
+export function explainHtml(q) {
   const e = q.explain;
   if (!e?.plain) return '';
   const others = [...(e.others ?? [])].sort((a, b) => Math.min(...a.options) - Math.min(...b.options))
@@ -55,6 +56,18 @@ function leechHtml(course, policyId, l, k) {
 }
 
 let explainOpen = false;        // the reader's choice, kept for the rest of this visit
+
+/** Opens and closes the panel explainHtml drew in `el`. */
+export function wireExplain(el, q) {
+  const xb = el.querySelector('#explainbtn');
+  if (!xb) return;
+  xb.onclick = () => {
+    explainOpen = !explainOpen;
+    xb.setAttribute('aria-expanded', String(explainOpen));
+    el.querySelector('#explainbody').hidden = !explainOpen;
+    if (explainOpen) speak(q.explain.plain);
+  };
+}
 const lastResult = new Map();   // course id -> the last finished test's result, for #/result
 
 /** Starts a test on part `id` (or on the one in focus with no id), on pwa's rules
@@ -150,15 +163,7 @@ export function renderTest(el, course, go) {
       go(href(course.spec, 'read', q.policyId));
     };
   }
-  const xb = el.querySelector('#explainbtn');
-  if (xb) {
-    xb.onclick = () => {
-      explainOpen = !explainOpen;
-      xb.setAttribute('aria-expanded', String(explainOpen));
-      el.querySelector('#explainbody').hidden = !explainOpen;
-      if (explainOpen) speak(q.explain.plain);
-    };
-  }
+  wireExplain(el, q);
   // The test stays open: Back on Suggestions returns to this same answered question.
   const rep = el.querySelector('#reportq');
   if (rep) {
