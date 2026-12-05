@@ -82,6 +82,24 @@ function paint() {
   if ($('audprev')) $('audprev').disabled = current.i === 0;
   if ($('audnext')) $('audnext').disabled = current.i >= current.list.length - 1;
   document.querySelectorAll('[data-chapter]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.chapter) === current.i)));
+  paintFloat(a, loaded);
+}
+
+/* The floating player (Anton, 4 Dec 2026): reading along while listening, the Listen card
+   scrolls away and pausing meant scrolling back up. Once the card is off screen and this
+   card's narration has been started, a small bar with -15s, Play/Pause and +30s stays
+   above the tab bar until the card comes back into view or the narration is stopped. */
+let cardOut = false;
+let cardWatch = null;
+function paintFloat(a, loaded) {
+  const f = $('audfloat');
+  if (!f) return;
+  const show = cardOut && loaded && (!a.paused || a.currentTime > 1);
+  f.hidden = !show;
+  if (!show) return;
+  f.classList.toggle('withq', !!$('backq'));
+  $('fplay').textContent = a.paused ? 'Play' : 'Pause';
+  $('ftime').textContent = `${clock(a.currentTime)} / ${clock(a.duration)}`;
 }
 
 function watchdog(key) {
@@ -294,7 +312,21 @@ function mount(slot, ctx) {
   slot.innerHTML = `<div class="card listen stack tight" data-tour="p-audio">
       <div class="label">Listen</div>
       ${many ? '<div class="strong" id="audtitle"></div>' : ''}
-      ${controls(many)}</div>`;
+      ${controls(many)}</div>
+    <div class="floatplay" id="audfloat" hidden>
+      <button class="btn quiet" id="fback" aria-label="Back 15 seconds">-15s</button>
+      <button class="btn" id="fplay">Pause</button>
+      <button class="btn quiet" id="ffwd" aria-label="Forward 30 seconds">+30s</button>
+      <span class="ftime" id="ftime"></span></div>`;
+  $('fplay').onclick = playPause;
+  $('fback').onclick = () => skip(-SKIP_BACK);
+  $('ffwd').onclick = () => skip(SKIP_FWD);
+  if (cardWatch) cardWatch.disconnect();
+  cardOut = false;
+  if ('IntersectionObserver' in window) {
+    cardWatch = new IntersectionObserver(([e]) => { cardOut = !e.isIntersecting; paint(); });
+    cardWatch.observe(slot.querySelector('.listen'));
+  }
   $('audplay').onclick = playPause;
   $('audback').onclick = () => skip(-SKIP_BACK);
   $('audfwd').onclick = () => skip(SKIP_FWD);

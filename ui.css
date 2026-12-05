@@ -182,6 +182,16 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
 ::highlight(cite) { background-color: rgba(79, 209, 192, .35); color: var(--text); }
 .backq { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabh) + 14px + var(--sab)); z-index: 11;
   box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }
+.floatplay { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + var(--sab)); z-index: 12;
+  width: calc(100% - 32px); max-width: 528px; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  border: 1px solid var(--line2); border-radius: 16px; background: var(--card); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }
+.floatplay[hidden] { display: none; }
+main.with-tabs .floatplay { bottom: calc(var(--tabh) + 14px + var(--sab)); }
+main.with-tabs .floatplay.withq { bottom: calc(var(--tabh) + 76px + var(--sab)); }
+.floatplay.withq { bottom: calc(76px + var(--sab)); }
+.floatplay .btn { min-height: 44px; padding: 0 12px; }
+.floatplay #fplay { flex: 1; }
+.floatplay .ftime { font-size: 13px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reading h3 { font-family: var(--head); font-size: 19px; color: var(--text); margin: 1.4em 0 .5em; line-height: 1.3; }
 
 /* progress */
