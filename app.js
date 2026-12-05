@@ -31,6 +31,7 @@ import { renderSettings } from './settings.js';
 import { maybeStartTour } from './tour.js';
 import { startActivity, setActivity } from './activity.js';
 import { renderActivity } from './activity-view.js';
+import { renderOwnerBoard } from './owner-board.js';
 import { renderSuggest } from './suggest.js';
 import { renderInbox } from './suggest-inbox.js';
 import './report.js';   // uncaught errors to client_errors, as pwa does
@@ -80,6 +81,7 @@ function parse(hash) {
   const [, page = '', arg = ''] = hash.match(/^#\/([a-z]*)\/?(.*)$/) ?? [];
   if (!page) return { home: true };
   if (page === 'activity') return { activity: true, arg };   // master only (activity-view.js checks)
+  if (page === 'ownerboard') return { ownerboard: true, arg };   // master only (owner-board.js checks)
   if (page === 'settings') return { settings: true };
   if (page === 'suggest') return { suggest: true };
   if (page === 'suggestions') return { inbox: true };   // master only (suggest-inbox.js checks)
@@ -92,12 +94,14 @@ async function route() {
   const r = parse(hash);
   const from = hereHash === hash ? lastHash : hereHash;
   hereHash = hash;
-  const own = r.settings ? 'settings' : r.activity ? 'activity' : r.suggest ? 'suggest' : r.inbox ? 'suggestions' : null;
+  const own = r.settings ? 'settings' : r.activity ? 'activity' : r.ownerboard ? 'ownerboard'
+    : r.suggest ? 'suggest' : r.inbox ? 'suggestions' : null;
   // Time in use is booked to the side and screen on show (activity.js).
   setActivity(r.home ? { side: 'home', screen: 'home' }
     : own ? { side: 'home', screen: own }
     : { side: r.spec.id === 'book1' ? 'book1' : 'updated', screen: r.page });
   if (r.activity) return renderActivity(frame(null), go, decodeURIComponent(r.arg || ''));
+  if (r.ownerboard) return renderOwnerBoard(frame(null), go, decodeURIComponent(r.arg || ''));
   if (r.settings) return renderSettings(frame(null), lastHash, go);
   if (r.suggest) return renderSuggest(frame(null), from, go);
   if (r.inbox) return renderInbox(frame(null), from === '#/suggestions' ? '#/settings' : from, go);

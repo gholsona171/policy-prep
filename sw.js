@@ -13,7 +13,7 @@
    tools/build.mjs rewrites the ENV line for dist/prod; tools/check-shell.mjs fails if
    SHELL and the folder disagree or if these names drift from config.js. */
 const ENV = 'prod';
-const BUILD = 109;
+const BUILD = 110;
 const NAMES = {
   test: { shell: 'pptest-shell-', audio: 'pptest-audio-v1' },
   prod: { shell: 'policy-prep-b', audio: 'pp2-audio-v1' },
@@ -25,7 +25,7 @@ const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon
   'media.js', 'media-lru.js', 'misses.js', 'mock-exam.js', 'model.js', 'pdfview.js', 'prefs.js', 'progress.js',
   'quiz.js', 'read.js', 'report.js', 'settings.js', 'signin.js', 'store.js', 'study.js', 'supa.js',
   'sync.js', 'view.js', 'wholebook.js', 'tour.js', 'tour-steps.js',
-  'activity.js', 'activity-view.js', 'archive-activity.js',
+  'activity.js', 'activity-view.js', 'owner-board.js', 'archive-activity.js',
   'board.js', 'suggest.js', 'suggest-inbox.js', 'inbox-badge.js'];
 
 const SCOPE = new URL('./', self.location.href).pathname;

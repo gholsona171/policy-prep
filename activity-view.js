@@ -32,7 +32,7 @@ export function duration(secs) {
   const h = Math.floor(m / 60);
   return h ? `${h} h ${m % 60} min` : `${m} min`;
 }
-function ago(d) {
+export function ago(d) {
   if (!d) return 'never';
   const s = (Date.now() - new Date(d).getTime()) / 1000;
   if (s < 90) return 'just now';
