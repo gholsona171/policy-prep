@@ -2,7 +2,8 @@
    where the course has one (for a book: the pillar's part of the report), drawn in the
    app's own viewer (pdfview.js). Narration plays through audio.js where the part has it.
    Opened from a test answer's "Read it in ..." link (readCite), the text scrolls to the
-   quoted words and marks them, and a "Back to the question" button returns to the paused test. */
+   quoted words and marks them, and a "Back to the question" button returns to the paused test.
+   Opened from a repeat miss on the result screen (quiz.js), the button goes back to that result. */
 
 import { href, loadReading, sourcePdf } from './data.js';
 import { overview, groupParts, policyInfo, stateOf, one, many, count } from './model.js';
@@ -14,10 +15,11 @@ import { mountAudio } from './audio.js';
 import { mountBest } from './board.js';
 import { locate } from './cite-find.js';
 
-let pendingCite = null;     // { course, id, cite } from a test answer, used once
+let pendingCite = null;     // { course, id, cite, back } from a test answer or a result, used once
 
-/** Called by the test screen just before it opens part `id` to show `cite`. */
-export function readCite(spec, id, cite) { pendingCite = { course: spec.id, id, cite }; }
+/** Called just before part `id` opens to show `cite`. `back` ({ hash, label }) is where the
+    return button goes; without it the button returns to the paused test, if there is one. */
+export function readCite(spec, id, cite, back = null) { pendingCite = { course: spec.id, id, cite, back }; }
 
 /** Marks the quoted words in the drawn text and scrolls to them. */
 function showCite(box, cite) {
@@ -107,10 +109,11 @@ export async function renderReadPolicy(el, course, id, go) {
   const info = policyInfo(course, id);
   const word = one(course);
   // Arrived from a test answer: the quote to show, once, and the way back to that question.
-  const cite = pendingCite?.course === spec.id && pendingCite.id === id ? pendingCite.cite : null;
+  const mine = pendingCite?.course === spec.id && pendingCite.id === id ? pendingCite : null;
   pendingCite = null;
+  const cite = mine?.cite ?? null;
   if (window.CSS?.highlights) CSS.highlights.delete('cite');
-  const fromTest = !!cite && !!stateOf(course).open;
+  const back = !cite ? null : mine.back ?? (stateOf(course).open ? { hash: href(spec, 'test'), label: 'Back to the question' } : null);
   const action = stateOf(course).open
     ? '<button class="btn" id="resume" data-tour="p-start">Resume paused test</button>'
     : info.status === 'focus' ? `<button class="btn" id="start" data-tour="p-start">Start test · ${plural(info.count, 'question')}</button>`
@@ -130,13 +133,13 @@ export async function renderReadPolicy(el, course, id, go) {
       ${action}
     </div>
     <article class="reading" id="text" data-tour="p-text"><p class="meta">Loading the text...</p></article>
-    ${fromTest ? '<button class="btn backq" id="backq">‹ Back to the question</button>' : ''}`;
+    ${back ? `<button class="btn backq" id="backq">‹ ${esc(back.label)}</button>` : ''}`;
   window.scrollTo(0, 0);
 
   const on = (bid, fn) => { const b = el.querySelector(`#${bid}`); if (b) b.onclick = fn; };
   on('back', () => go(href(spec, 'read')));
   on('resume', () => go(href(spec, 'test')));
-  on('backq', () => go(href(spec, 'test')));
+  on('backq', () => go(back.hash));
   on('start', () => beginTest(course, id, go));
   markRead(spec, id);   // opened once: require_read_first is satisfied for this part
   mountAudio(el.querySelector('#audioslot'), spec, p);

@@ -13,7 +13,7 @@
    tools/build.mjs rewrites the ENV line for dist/prod; tools/check-shell.mjs fails if
    SHELL and the folder disagree or if these names drift from config.js. */
 const ENV = 'prod';
-const BUILD = 106;
+const BUILD = 107;
 const NAMES = {
   test: { shell: 'pptest-shell-', audio: 'pptest-audio-v1' },
   prod: { shell: 'policy-prep-b', audio: 'pp2-audio-v1' },

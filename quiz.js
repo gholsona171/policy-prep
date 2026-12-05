@@ -6,7 +6,10 @@
    "Read it in <policy>" opens the retyped policy at the quoted words (read.js, readCite).
    Where a question has one, "Explain it" (Anton, 4 Dec 2026) opens the longer explanation:
    the rule in plain words, why each wrong option is wrong, and a memory tip. Closed at
-   first; once opened it stays open for the following questions until closed again. */
+   first; once opened it stays open for the following questions until closed again.
+   On the finish screen each repeat miss opens to study it (Anton, 5 Dec 2026): what the policy
+   says, every question on that fact with its answer and explanation, and a link into the
+   reading that comes back to this result. */
 
 import { href } from './data.js';
 import { answer, advance, finishSession, startSession, titleOf, focusId, stateOf, one } from './model.js';
@@ -32,6 +35,25 @@ function explainHtml(q) {
         ${e.tip ? `<div class="xl">Remember it</div><p class="tip">${esc(e.tip)}</p>` : ''}
       </div></div>`;
 }
+/** One repeat miss on the finish screen, closed until tapped. */
+function leechHtml(course, policyId, l, k) {
+  const item = course.items[policyId]?.items.find((i) => i.id === l.id);
+  const qs = (course.banks[policyId]?.questions ?? []).filter((q) => q.itemId === l.id);
+  const quote = item?.quote || qs.find((q) => q.cite)?.cite || '';
+  const asked = qs.map((q) => `<div class="xl">Question</div><p>${esc(q.stem)}</p>
+      <p><b>Answer: ${esc(q.choices[q.answer])}</b></p>
+      ${q.why ? `<p>${esc(q.why)}</p>` : ''}${q.explain?.plain ? `<p>${esc(q.explain.plain)}</p>` : ''}
+      ${q.explain?.tip ? `<p class="tip">${esc(q.explain.tip)}</p>` : ''}`).join('');
+  return `<div class="explain">
+      <button class="explain-head" data-leech="${k}" aria-expanded="false" style="text-align:left;gap:10px">
+        <span>${esc(l.label)} <span class="small warntxt">· missed ${l.wrong}x</span></span><span class="chev" aria-hidden="true">›</span></button>
+      <div class="explain-body" id="leech${k}" hidden>
+        ${quote ? `<div class="xl">What the ${esc(one(course))} says</div><div class="cite">"${esc(quote)}"</div>` : ''}
+        ${asked}
+        ${quote ? `<button class="citelink" data-cite="${k}">Read it in ${esc(titleOf(course, policyId))} ›</button>` : ''}
+      </div></div>`;
+}
+
 let explainOpen = false;        // the reader's choice, kept for the rest of this visit
 const lastResult = new Map();   // course id -> the last finished test's result, for #/result
 
@@ -170,9 +192,10 @@ export function renderResult(el, course, go) {
         <div class="meta2" style="margin-top:4px">${esc(g.reason)}</div>
         ${g.blockedOnlyByLeeches ? `<div class="meta small" style="margin-top:8px">Your score cleared the bar, but the ${one(course)} stays
           locked because of ${plural(g.leeches.length, 'repeat miss', 'repeat misses')}: facts answered wrong twice and not yet fixed.
-          Get each one right once and the ${one(course)} clears. They keep appearing until you do.</div>
-          <ul class="leechlist">${g.leeches.slice(0, 6).map((l) => `<li>${esc(l.label)}</li>`).join('')}</ul>` : ''}
+          Get each one right once and the ${one(course)} clears. They keep appearing until you do.</div>` : ''}
       </div>`;
+  const misses = g.leeches.length ? `<div class="label" style="margin-top:6px">Repeat misses · tap one to study it</div>
+      ${g.leeches.map((l, k) => leechHtml(course, r.policyId, l, k)).join('')}` : '';
 
   el.innerHTML = `<div class="top"><h1>Test finished</h1></div>
     <div class="stack" style="margin-top:8px">
@@ -183,6 +206,7 @@ export function renderResult(el, course, go) {
           Pass mark ${g.mark}%. Best full sitting ${g.bestPct === null ? 'none yet' : `${g.bestPct}%`}.</div>
       </div>
       ${verdict}
+      ${misses}
       <div class="row">
         ${r.newlyPassed && r.next ? '<button class="btn" id="startnext">Start next</button>'
           : '<button class="btn" id="again">Test again</button>'}
@@ -193,6 +217,23 @@ export function renderResult(el, course, go) {
 
   const on = (id, fn) => { const b = el.querySelector(`#${id}`); if (b) b.onclick = fn; };
   const done = () => lastResult.delete(spec.id);
+  el.querySelectorAll('[data-leech]').forEach((b) => {
+    b.onclick = () => {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      el.querySelector(`#leech${b.dataset.leech}`).hidden = !open;
+    };
+  });
+  // The reading opens at the fact's words; its back button returns to this same result.
+  el.querySelectorAll('[data-cite]').forEach((b) => {
+    b.onclick = () => {
+      const l = g.leeches[Number(b.dataset.cite)];
+      const item = course.items[r.policyId]?.items.find((i) => i.id === l.id);
+      const quote = (course.banks[r.policyId]?.questions ?? []).find((q) => q.itemId === l.id && q.cite)?.cite || item?.quote;
+      readCite(spec, r.policyId, quote, { hash: href(spec, 'result'), label: 'Back to your result' });
+      go(href(spec, 'read', r.policyId));
+    };
+  });
   on('home', () => { done(); go(href(spec)); });
   on('startnext', () => { done(); beginTest(course, null, go); });
   // The same part again: revision if passed, the part in focus, or any part with
