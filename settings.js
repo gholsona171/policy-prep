@@ -13,7 +13,7 @@
      choose a name are on the board (035), and others see only that name.
    - Help: Suggestions (suggest.js) and Replay the tour (tour.js).
    - Account: password and account stay on the archive side (link).
-   - Owner (masters only, added once is_master says so): Activity, My leaderboard (owner-board.js)
+   - Owner (masters only, added once is_master says so): Customers (customers.js), Activity, My leaderboard (owner-board.js)
      and the Suggestions inbox. */
 
 import { setPref, speakOn, setSpeak, unlockedAll, passMark, leaderboardOn } from './prefs.js';
@@ -94,6 +94,7 @@ export function renderSettings(el, back, go) {
     if (m !== true || !$('ownerslot')) return;
     $('ownerslot').outerHTML = `<div class="card stack tight" id="ownercard">
         <div class="label">Owner</div>
+        <a class="btn quiet wide" href="#/customers" style="text-decoration:none">Customers: add, revoke, devices</a>
         <a class="btn quiet wide" href="#/activity" style="text-decoration:none">Activity</a>
         <a class="btn quiet wide" href="#/ownerboard" style="text-decoration:none">My leaderboard</a>
         <a class="btn quiet wide" href="#/suggestions" id="inboxlink" style="text-decoration:none">Suggestions inbox</a>
