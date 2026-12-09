@@ -4,7 +4,7 @@
 
 import { buildSession, gate, leeches, policyStats, CONFIG } from './engine.js';
 import { storeFor } from './store.js';
-import { passMark, unlockedAll } from './prefs.js';
+import { passMark, unlockedAll, repeatBlockOn } from './prefs.js';
 import { mixChoices, bankChoice } from './choice-mix.js';
 
 export { CONFIG };
@@ -72,7 +72,7 @@ export function policyInfo(course, id, focus = focusId(course)) {
   const bank = course.banks[id];
   const items = course.items[id];
   // The personal pass mark goes into the gate exactly as pwa passes it (app.js:221).
-  const g = gate(id, items, state.progress, bank, false, passMark());
+  const g = gate(id, items, state.progress, bank, false, passMark(), repeatBlockOn());
   const passed = !!state.passed[id];
   const status = !hasQuestions(course, id) ? 'reading'
     : passed ? 'passed' : id === focus ? 'focus' : unlockedAll() ? 'open' : 'locked';
@@ -167,7 +167,7 @@ export function finishSession(course) {
   });
   // The personal pass mark, as pwa finish() (app.js:1164); the pass keeps the score and
   // the mark it was cleared with (synced as pass_pct / pass_mark).
-  const g = gate(S.currentId, course.items[S.currentId], state.progress, course.banks[S.currentId], false, passMark());
+  const g = gate(S.currentId, course.items[S.currentId], state.progress, course.banks[S.currentId], false, passMark(), repeatBlockOn());
   const newlyPassed = g.passed && !state.passed[S.currentId];
   if (newlyPassed) state.passed[S.currentId] = { at: Date.now(), pct: g.bestPct, mark: g.mark };
   saveOf(course);

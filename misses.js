@@ -25,7 +25,7 @@ import { href } from './data.js';
 import { stateOf, titleOf } from './model.js';
 import { itemStats, gate } from './engine.js';
 import { storeFor } from './store.js';
-import { passMark } from './prefs.js';
+import { passMark, repeatBlockOn } from './prefs.js';
 import { mixChoices } from './choice-mix.js';
 import { esc, ICONS, plural } from './view.js';
 import { kick } from './sync.js';
@@ -156,7 +156,7 @@ function record(course, q, n) {
   if (!correct) return 'miss';
   // A repeat miss may have been the last thing between this part and a pass.
   const id = q.policyId;
-  const g = gate(id, course.items[id], state.progress, course.banks[id], false, passMark());
+  const g = gate(id, course.items[id], state.progress, course.banks[id], false, passMark(), repeatBlockOn());
   if (g.passed && !state.passed[id]) {
     state.passed[id] = { at: now, pct: g.bestPct, mark: g.mark };
     state.drill.passed.push(id);

@@ -223,6 +223,8 @@ export function build(ctx) {
   add({ id: 'st-pass', where: 'Settings', el: 'st-pass', title: 'Your pass mark', text: '90% is the standard. Set yours anywhere from 50 to 100.' });
   add({ id: 'st-unlock', where: 'Settings', el: 'st-unlock', title: 'Study any section',
     text: 'Off: policies unlock in order. On: jump to any one you want.' });
+  add({ id: 'st-repeat', where: 'Settings', el: 'st-repeat', title: 'Repeat misses',
+    text: 'On: a fact you have missed twice keeps that policy from clearing until you fix it. Off: your score alone clears it.' });
   add({ id: 'st-name', where: 'Settings', el: 'st-name', title: 'Your leaderboard name',
     text: 'Type a name and Save to appear on the leaderboard. Only people who choose a name are listed, and other customers see only that name, never your email. Remove my name takes you off again; your progress stays.' });
   add({ id: 'st-board', where: 'Settings', el: 'st-board', title: 'Show the leaderboard',

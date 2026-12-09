@@ -4,7 +4,8 @@
 
    House rule (owner, binding): the pass rules are constants in engine.js. The only
    personal dials are the pass mark (50-100) and these switches: reading aloud,
-   "study any section, in any order" and showing the leaderboard. Nothing else is a setting.
+   "study any section, in any order", showing the leaderboard and the repeat-miss rule
+   (Anton, 9 Dec 2026). Nothing else is a setting.
 
    Personal prefs keep pwa's shape exactly ({ speak, unlockAll, formats, passMark,
    simple, audioSpeed, audioPos, ... }). In prod they live under the archive's own key
@@ -41,6 +42,11 @@ export const passMark = () => {
 /** The leaderboard: ON unless this person switched it off (pwa leaderboardOn, app.js:1258;
     the same pref name, so the switch is shared with the archive side in prod). */
 export const leaderboardOn = () => prefs().leaderboard !== false;
+
+/** The repeat-miss rule (engine gate rule 3): ON unless this person switched it off
+    (Anton, 9 Dec 2026, each person for themselves). Off, a policy clears on coverage and
+    the pass mark alone. */
+export const repeatBlockOn = () => prefs().repeatMissBlock !== false;
 
 /** Reads a question or a verdict out loud with the phone's own voice, when switched on. */
 export function speak(text) {

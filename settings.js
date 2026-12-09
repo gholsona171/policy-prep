@@ -7,7 +7,7 @@
    personal dials are the pass mark (50-100) and these switches. Nothing else goes here.
 
    Cards, in order:
-   - Yours: read aloud, the pass mark, study any section.
+   - Yours: read aloud, the pass mark, study any section, the repeat-miss rule (Anton, 9 Dec 2026).
    - Leaderboard: the leaderboard name (set_display_name, 021; Remove my name, clear_display_name, 036; read back from the person's
      own profiles row) and "Show the leaderboard". Owner, 3 Dec 2026: only people who
      choose a name are on the board (035), and others see only that name.
@@ -17,7 +17,7 @@
    - Owner (masters only, added once is_master says so): Customers (customers.js), Activity, My leaderboard (owner-board.js)
      and the Suggestions inbox. */
 
-import { setPref, speakOn, setSpeak, unlockedAll, passMark, leaderboardOn } from './prefs.js';
+import { setPref, speakOn, setSpeak, unlockedAll, passMark, leaderboardOn, repeatBlockOn } from './prefs.js';
 import { esc } from './view.js';
 import { startTour } from './tour.js';
 import { rpc, db, currentUserId, changePassword } from './supa.js';
@@ -51,6 +51,12 @@ export function renderSettings(el, back, go) {
           ${toggle('prefUnlock', unlockedAll(), 'Let me study any section, in any order')}
           <div class="meta small">Locked order is how the course is meant to be taken: one section until it is
             clear. Switch this on if you only want one particular area.</div>
+        </div>
+        <div class="stack tight" data-tour="st-repeat">
+          ${toggle('prefRepeat', repeatBlockOn(), 'Hold me back for repeat misses')}
+          <div class="meta small">On: a fact you have missed twice and not yet fixed keeps that section from
+            clearing, even with a passing score. Off: your score alone clears it. Repeat misses still show
+            up in your results and keep coming back in review either way.</div>
         </div>
       </div>
       <div class="card stack">
@@ -165,6 +171,7 @@ export function renderSettings(el, back, go) {
   $('prefBoard').onclick = function () { setPref('leaderboard', flip(this)); forgetBoards(); };
   $('prefSpeak').onclick = function () { setSpeak(flip(this)); };
   $('prefUnlock').onclick = function () { setPref('unlockAll', flip(this)); };
+  $('prefRepeat').onclick = function () { setPref('repeatMissBlock', flip(this)); };
   // Clamped 50-100 on the way in, exactly as pwa (app.js:1965), so a typo can neither
   // make sections free nor make them impossible.
   $('prefPass').onchange = function () {
