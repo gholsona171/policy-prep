@@ -4,9 +4,12 @@
    a note), see who has access and on which device(s), and per person Release device,
    New password and Revoke, each armed with a "Sure?" tap.
 
+   Anton, 10 Dec 2026: per person "Allow 2 devices" / "Back to 1 device"
+   (master_set_devices, 042). Going back to 1 keeps their oldest device; it asks "Sure?".
+
    Every action is a database function that checks for itself that the caller is a master
    (master_add_customer, master_list_customers, master_release_device,
-   master_reset_password, master_revoke), so hiding the link from customers is a courtesy,
+   master_reset_password, master_revoke, master_set_devices), so hiding the link from customers is a courtesy,
    not the security. Passwords cannot be shown later (stored one-way): a new account or a
    reset shows the password once.
 
@@ -71,7 +74,7 @@ export async function renderCustomers(el, go) {
   box.innerHTML = `<div class="top"><button class="pill-btn" id="back">‹ Back</button></div>
     <h1 class="hero" style="font-size:28px;margin:8px 0 6px">Customers</h1>
     <div class="meta small" style="margin-bottom:14px">Only you see this. Add a paying person, give a new
-      password, free a device or take access away.</div>
+      password, allow a second device, free a device or take access away.</div>
     <div class="stack">
       <div class="card stack tight">
         <div class="label">The link to give people</div>
@@ -194,8 +197,10 @@ export async function renderCustomers(el, go) {
         <div class="who">${esc(r.email)}</div>
         <div class="nums">${r.live ? (r.expires_at ? `Until ${day(r.expires_at)}` : 'No expiry') : `Expired ${day(r.expires_at)}`}
           · added ${day(r.granted_at)}${r.note ? ` · ${esc(r.note)}` : ''}<br>
-          ${r.device_label ? `On ${esc(r.device_label)} since ${day(r.device_claimed)}` : 'No device yet'}</div>
+          ${r.device_label ? `On ${esc(r.device_label)} since ${day(r.device_claimed)}` : 'No device yet'}
+          · ${(r.max_devices ?? 1) > 1 ? `<b>${r.max_devices} devices allowed</b>` : '1 device allowed'}</div>
         <div class="acts">
+          <button class="btn ghost" data-act="devices" data-i="${i}">${(r.max_devices ?? 1) > 1 ? 'Back to 1 device' : 'Allow 2 devices'}</button>
           ${r.device_label ? `<button class="btn ghost" data-act="release" data-i="${i}">Release device</button>` : ''}
           <button class="btn ghost" data-act="newpass" data-i="${i}">New password</button>
           <button class="btn ghost" data-act="revoke" data-i="${i}">Revoke</button>
@@ -203,7 +208,21 @@ export async function renderCustomers(el, go) {
       </div>`).join('') || `<div class="meta">${rows.length ? 'Nobody matches.' : 'Nobody has been given access yet.'}</div>`;
     $('list').querySelectorAll('[data-act]').forEach((b) => {
       const r = shown[Number(b.dataset.i)];
-      if (b.dataset.act === 'release') {
+      if (b.dataset.act === 'devices') {
+        const two = (r.max_devices ?? 1) > 1;
+        const setTo = async (n) => {
+          const x = await rpc('master_set_devices', { p_email: r.email, p_max: n });
+          say(n > 1 ? `${x.email} can now be signed in on 2 devices at once.`
+            : `${x.email} is back to 1 device.${x.freed ? ' Their newest device lost its place; the oldest keeps it.' : ''}`);
+          await load();
+        };
+        if (two) armed(b, 'Back to 1 device', () => setTo(1));
+        else b.onclick = async () => {
+          b.disabled = true;
+          try { await setTo(2); } catch (e) { say(navigator.onLine ? e.message : 'Needs a connection. Try again on signal.'); }
+          b.disabled = false;
+        };
+      } else if (b.dataset.act === 'release') {
         armed(b, 'Release device', async () => {
           await rpc('master_release_device', { p_email: r.email });
           say(`${r.email} can now sign in on a new device. The first one in takes the place.`);
